@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }))
 
 import { AppShell } from "@/components/app-shell/app-shell"
-import { PageHeader } from "@/components/app-shell/page-header"
+import { PageHeader } from "@/components/ds/page-header"
 import { AnalyticsPanel } from "@/components/affiliate/analytics-panel"
 import { CommissionsPanel } from "@/components/affiliate/commissions-panel"
 import { JoinOutcome } from "@/components/affiliate/join-outcome"
@@ -372,6 +372,7 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
           null,
           createElement(PageHeader, {
             title: "Overview",
+            className: "mb-6",
             actions: createElement(DateRangePicker, { value: range(), basePath: "/", today: "2026-11-20" }),
           }),
           createElement(
@@ -413,6 +414,7 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
             null,
             createElement(PageHeader, {
               title: "Overview",
+              className: "mb-6",
               actions: createElement(DateRangePicker, { value: range(), basePath: "/", today: "2026-11-20" }),
             }),
             createElement(

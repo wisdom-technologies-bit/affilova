@@ -346,7 +346,11 @@ function navLabels(html: string, label: string): string[] {
 
   expect(nav, `navigation for ${label}`).not.toBeNull()
 
-  return [...(nav?.[1] ?? "").matchAll(/<li><a[^>]*>([^<]*)<\/a><\/li>/g)].map((match) => match[1] ?? "")
+  // The label is the anchor's text, after its icon: the icon is decorative, so
+  // the text is everything that is not markup.
+  return [...(nav?.[1] ?? "").matchAll(/<li><a[^>]*>([\s\S]*?)<\/a><\/li>/g)].map((match) =>
+    (match[1] ?? "").replace(/<[^>]*>/g, "").trim(),
+  )
 }
 
 function activeLabels(html: string): string[] {
@@ -357,8 +361,8 @@ function activeLabels(html: string): string[] {
   ]
 
   return navs.flatMap((nav) =>
-    [...(nav[1] ?? "").matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map(
-      (match) => match[1] ?? "",
+    [...(nav[1] ?? "").matchAll(/<a[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map((match) =>
+      (match[1] ?? "").replace(/<[^>]*>/g, "").trim(),
     ),
   )
 }

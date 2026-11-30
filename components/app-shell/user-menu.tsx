@@ -15,9 +15,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { AccountSummary } from "@/lib/identity/account-summary"
+import { cn } from "@/lib/utils"
 
 // The account menu: who is signed in, with the roles the account holds and
 // their status, and the way out.
+//
+// The trigger is an initials disc (brand-100 behind brand-700 letters) and the
+// name, which is the same mark in the topbar on a phone and at the bottom of the
+// sidebar on a desktop. The disc is drawn from the name or the address, so an
+// account with neither still gets a visible mark rather than a blank circle.
 
 function initials(summary: AccountSummary): string {
   const source = summary.displayName ?? summary.email ?? ""
@@ -32,7 +38,7 @@ function initials(summary: AccountSummary): string {
   return letters === "" ? "?" : letters
 }
 
-export function UserMenu({ user }: { user: AccountSummary }) {
+export function UserMenu({ user, className }: { user: AccountSummary; className?: string }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
 
@@ -54,7 +60,10 @@ export function UserMenu({ user }: { user: AccountSummary }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="focus-ring flex min-h-control-md items-center gap-2 rounded-md border border-border-control bg-background px-2 text-left transition-colors duration-150 hover:bg-surface-muted"
+          className={cn(
+            "focus-ring flex min-h-control-md items-center gap-2 rounded-lg border border-border bg-background px-2 text-left transition-colors duration-150 hover:bg-surface-muted",
+            className,
+          )}
         >
           <span
             aria-hidden="true"

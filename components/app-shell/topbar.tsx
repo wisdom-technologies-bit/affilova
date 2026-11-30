@@ -21,8 +21,16 @@ import type { NavItem, ShellApp } from "./navigation"
 import { SidebarNav } from "./sidebar"
 import { UserMenu } from "./user-menu"
 
-// The 56px bar across the top: the drawer trigger and logo on small screens,
-// then the app switcher and the account menu.
+// The 64px bar across the top: white, one hairline under it, and nothing else.
+//
+// Below 1024px it carries the drawer trigger, the wordmark and the two account
+// controls, because there is no sidebar to hold them. From 1024px up those
+// controls move to the bottom of the sidebar and this bar keeps only the
+// hairline, which is what frames the page: no search box, no bell and no badge
+// that is not wired to something.
+//
+// The two copies of the controls are never both on screen: one is display:none
+// at every width, so a screen reader and a keyboard only ever find one.
 
 export function Topbar({
   app,
@@ -71,14 +79,11 @@ export function Topbar({
         </SheetContent>
       </Sheet>
 
-      <Link
-        href="/"
-        className="focus-ring rounded-sm lg:hidden"
-      >
+      <Link href="/" className="focus-ring rounded-sm lg:hidden">
         <Logo variant="horizontal" className="h-6 w-auto" />
       </Link>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2 lg:hidden">
         <AppSwitcher apps={apps} />
         <UserMenu user={user} />
       </div>

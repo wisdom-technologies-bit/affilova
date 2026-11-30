@@ -101,7 +101,7 @@ export function ClicksChart({
             />
           ))}
 
-          <path d={area} className="fill-brand-500/12" stroke="none" />
+          <path d={area} className="fill-brand-500 opacity-[0.12]" stroke="none" />
           <path
             d={line}
             fill="none"

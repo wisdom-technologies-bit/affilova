@@ -112,6 +112,29 @@ export const DANGER_SUBTLE = token("--danger-subtle", "Danger subtle", "#FDECEA"
 export const INFO = token("--info", "Info", "#1D4E89", "A neutral explanation: how a number is worked out.")
 export const INFO_SUBTLE = token("--info-subtle", "Info subtle", "#E8F0FA", "The background behind info text.")
 
+// Tints. A status chip and a quiet row both need a pale surface with a
+// foreground measured on it, and they need more than the four semantic tones
+// give: a green, an amber, a blue, a violet and a neutral. Each pair is text on
+// its own surface at 4.5:1 or better, and each chip still carries a word and an
+// icon, so the colour is the third signal and never the first.
+export const TINT_GREEN_BG = token("--tint-green-bg", "Tint green surface", "#E6F6EC", "The surface of a green status chip, and a quiet row that leans positive.")
+export const TINT_GREEN_FG = token("--tint-green-fg", "Tint green text", "#0B5B2C", "The word and icon on a green status chip.")
+export const TINT_AMBER_BG = token("--tint-amber-bg", "Tint amber surface", "#FDF3DA", "The surface of an amber status chip: something is waiting.")
+export const TINT_AMBER_FG = token("--tint-amber-fg", "Tint amber text", "#6E4400", "The word and icon on an amber status chip.")
+export const TINT_BLUE_BG = token("--tint-blue-bg", "Tint blue surface", "#E7EFFA", "The surface of a blue status chip: an explanation, a reversal.")
+export const TINT_BLUE_FG = token("--tint-blue-fg", "Tint blue text", "#17457C", "The word and icon on a blue status chip.")
+export const TINT_VIOLET_BG = token("--tint-violet-bg", "Tint violet surface", "#F0EBFA", "The surface of a violet status chip: a state that is neither good nor bad.")
+export const TINT_VIOLET_FG = token("--tint-violet-fg", "Tint violet text", "#4A2C7A", "The word and icon on a violet status chip.")
+export const TINT_NEUTRAL_BG = token("--tint-neutral-bg", "Tint neutral surface", "#F1F3F1", "The quiet row background, and the surface of a neutral chip.")
+export const TINT_NEUTRAL_FG = token("--tint-neutral-fg", "Tint neutral text", "#3F463F", "The word and icon on a neutral chip.")
+
+// The one dark surface in the product: the feature card at the top of a
+// dashboard. brand-900, written out at full precision so the token is measured
+// against the colour it actually renders.
+export const FEATURE_SURFACE = token("--feature-surface", "Feature surface", "#083F26", "The dark card that carries the one number a page is about.")
+export const FEATURE_FOREGROUND = token("--feature-foreground", "Feature text", "#FFFFFF", "The label and the number on the feature card.")
+export const FEATURE_FOREGROUND_MUTED = token("--feature-foreground-muted", "Feature text muted", "#C7D9CD", "The definition line on the feature card.")
+
 /** Every colour token, in the order the style guide shows them. */
 export const COLOUR_TOKENS: readonly ColourToken[] = [
   BACKGROUND,
@@ -136,6 +159,19 @@ export const COLOUR_TOKENS: readonly ColourToken[] = [
   DANGER_SUBTLE,
   INFO,
   INFO_SUBTLE,
+  TINT_GREEN_BG,
+  TINT_GREEN_FG,
+  TINT_AMBER_BG,
+  TINT_AMBER_FG,
+  TINT_BLUE_BG,
+  TINT_BLUE_FG,
+  TINT_VIOLET_BG,
+  TINT_VIOLET_FG,
+  TINT_NEUTRAL_BG,
+  TINT_NEUTRAL_FG,
+  FEATURE_SURFACE,
+  FEATURE_FOREGROUND,
+  FEATURE_FOREGROUND_MUTED,
 ]
 
 /**
@@ -162,6 +198,18 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { name: "Warning text", foreground: WARNING, background: WARNING_SUBTLE, minimum: 4.5 },
   { name: "Danger text", foreground: DANGER, background: DANGER_SUBTLE, minimum: 4.5 },
   { name: "Info text", foreground: INFO, background: INFO_SUBTLE, minimum: 4.5 },
+  { name: "Green chip text", foreground: TINT_GREEN_FG, background: TINT_GREEN_BG, minimum: 4.5 },
+  { name: "Amber chip text", foreground: TINT_AMBER_FG, background: TINT_AMBER_BG, minimum: 4.5 },
+  { name: "Blue chip text", foreground: TINT_BLUE_FG, background: TINT_BLUE_BG, minimum: 4.5 },
+  { name: "Violet chip text", foreground: TINT_VIOLET_FG, background: TINT_VIOLET_BG, minimum: 4.5 },
+  { name: "Neutral chip text", foreground: TINT_NEUTRAL_FG, background: TINT_NEUTRAL_BG, minimum: 4.5 },
+  { name: "Feature card text", foreground: FEATURE_FOREGROUND, background: FEATURE_SURFACE, minimum: 4.5 },
+  {
+    name: "Feature card definition line",
+    foreground: FEATURE_FOREGROUND_MUTED,
+    background: FEATURE_SURFACE,
+    minimum: 4.5,
+  },
   { name: "Control boundary", foreground: BORDER_CONTROL, background: BACKGROUND, minimum: 3 },
   { name: "Focus ring", foreground: BRAND_500, background: BACKGROUND, minimum: 3 },
 ]
@@ -196,7 +244,7 @@ export const TYPE_SCALE: readonly TypeToken[] = [
     lineHeight: 40,
     weight: 600,
     tracking: -0.02,
-    use: "Public pages only: a section opener.",
+    use: "A section opener on a public page, and the one page title in a dashboard PageHeader.",
   },
   {
     className: "text-h1",
@@ -344,6 +392,19 @@ export const TOKENS = {
   dangerSubtle: DANGER_SUBTLE,
   info: INFO,
   infoSubtle: INFO_SUBTLE,
+  tintGreenBg: TINT_GREEN_BG,
+  tintGreenFg: TINT_GREEN_FG,
+  tintAmberBg: TINT_AMBER_BG,
+  tintAmberFg: TINT_AMBER_FG,
+  tintBlueBg: TINT_BLUE_BG,
+  tintBlueFg: TINT_BLUE_FG,
+  tintVioletBg: TINT_VIOLET_BG,
+  tintVioletFg: TINT_VIOLET_FG,
+  tintNeutralBg: TINT_NEUTRAL_BG,
+  tintNeutralFg: TINT_NEUTRAL_FG,
+  featureSurface: FEATURE_SURFACE,
+  featureForeground: FEATURE_FOREGROUND,
+  featureForegroundMuted: FEATURE_FOREGROUND_MUTED,
 } as const
 
 // ---------------------------------------------------------------------------

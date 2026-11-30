@@ -85,9 +85,9 @@ export function PageHeader({
         </nav>
       ) : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
-          <Heading className="text-h1 text-foreground">{title}</Heading>
+          <Heading className="text-balance text-display-sm text-foreground">{title}</Heading>
           {description === undefined ? null : (
             <p className="mt-1 max-w-reading text-body text-text-muted">{description}</p>
           )}
@@ -95,7 +95,7 @@ export function PageHeader({
         </div>
 
         {actions === undefined ? null : (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>
         )}
       </div>
     </header>

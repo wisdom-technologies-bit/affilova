@@ -50,9 +50,16 @@ Each of these is a reason to send a change back.
 1. **No gradients.** Not linear, not radial, not a gradient text fill, not a
    gradient hover overlay. `components/ds/tokens-only.test.ts` fails the build on
    `linear-gradient`, `radial-gradient`, `conic-gradient` and `bg-gradient-*`.
-2. **No stock photography of money.** No fanned cash, no handshakes, no people
-   pointing at laptops. If a picture is needed, it is a screenshot of the actual
-   product.
+   Two flat things are **not** gradients and are allowed: a panel filled with one
+   flat tint (`bg-surface-subtle`, `bg-tint-neutral-bg`), and a flat tint at 10
+   to 12 percent under a chart line. Both are one colour at one alpha. A fade
+   between two colours is a gradient, whatever it is called.
+2. **Photography is allowed, under a rule.** Real people at real work, in neutral
+   settings, licensed from Unsplash. Never money: no fanned cash, no handshakes,
+   no people pointing at laptops. A photograph is never presented as a customer
+   or a user: no name, quote, role or rating is attached to one. The full rule is
+   in section 3a, and the approved files with their credits are in
+   `docs/credits-photography.md`.
 3. **No emoji.** Not in copy, not in a button, not in a toast. The scan fails on
    emoji ranges; typographic symbols (·, —, …, →, ✓) are text and are allowed.
 4. **No invented statistics or testimonials.** No "10,000 sellers", no "₦2bn
@@ -126,6 +133,40 @@ Each is always drawn with an icon and a word.
 Tailwind utilities: `text-success`, `bg-success-subtle`, `border-success`, and the
 same for `warning`, `danger` and `info`.
 
+### Tints
+
+Five pairs for a status chip and for a row that is not the selected one. Each is
+a foreground measured on its own pale surface at 4.5:1 or better, and each chip
+is still drawn with a word and an icon, so the colour is the third signal.
+
+| Pair | Text | Surface | Ratio |
+| --- | --- | --- | --- |
+| Green | `#0B5B2C` | `#E6F6EC` | 7.36:1 |
+| Amber | `#6E4400` | `#FDF3DA` | 7.63:1 |
+| Blue | `#17457C` | `#E7EFFA` | 8.32:1 |
+| Violet | `#4A2C7A` | `#F0EBFA` | 9.30:1 |
+| Neutral | `#3F463F` | `#F1F3F1` | 8.72:1 |
+
+Tailwind utilities: `bg-tint-green-bg`, `text-tint-green-fg`, and the same for
+`amber`, `blue`, `violet` and `neutral`. `bg-tint-neutral-bg` is the quiet row
+background: a row that is not selected and not hovered. `danger` keeps the
+semantic danger pair rather than a sixth tint, because red is the one colour the
+product reserves for something that failed.
+
+### The feature surface
+
+One dark card, at most once per page, for the number the page is about.
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| `--feature-surface` | `#083F26` | The dark card. The same green as brand-900, written out at full precision so the pair is measured against the colour it renders. |
+| `--feature-foreground` | `#FFFFFF` | The label and the number on it. 12.00:1. |
+| `--feature-foreground-muted` | `#C7D9CD` | The one definition line under the number. 8.14:1. |
+
+Tailwind utilities: `bg-feature`, `text-feature-foreground`,
+`text-feature-foreground-muted`. There is one of these per page and never a
+second: a page with two dark cards has no focal point.
+
 ### Charts
 
 Five series, each readable as a label on white, each with its own marker shape and
@@ -150,7 +191,7 @@ Inter, self-hosted through `next/font`. Sizes in px, line heights in px.
 | Class | Size / line | Weight | Use |
 | --- | --- | --- | --- |
 | `text-display` | 48 / 52 | 600 | Public pages only: the line above the fold. |
-| `text-display-sm` | 36 / 40 | 600 | Public pages only: a section opener. |
+| `text-display-sm` | 36 / 40 | 600 | A section opener on a public page, and the page title in `PageHeader`. |
 | `text-h1` | 30 / 36 | 600 | One per page. The page title. |
 | `text-h2` | 22 / 28 | 600 | A section title. |
 | `text-h3` | 18 / 24 | 500 | A panel title inside a section. |
@@ -174,7 +215,10 @@ every KPI value and every `Money`.
 - Motion: 150ms, `cubic-bezier(0, 0, 0.2, 1)`, colour and transform only. Under
   `prefers-reduced-motion: reduce` transitions and animations are removed, not
   shortened.
-- Containers: dashboards 1152px, public pages 1200px, reading 70ch.
+- Containers: dashboards 1280px, public pages 1200px, reading 70ch. A dashboard
+  is centred above 1440px and fills the column below it.
+- The shared shell: a 264px sidebar and a 64px topbar from 1024px up
+  (`w-sidebar`, `h-topbar`).
 
 ### The shadcn mapping
 
@@ -190,6 +234,48 @@ A `.dark` block is defined in `app/globals.css` and is **not enabled**: nothing
 sets the class, there is no theme provider, and no script reads the system
 preference. The contrast pairs are asserted for the light theme only. A dark theme
 has to earn its own pass before it is switched on.
+
+---
+
+## 3a. Photography
+
+A photograph is allowed where it does real work: it shows a person at a desk, and
+it makes the frame feel like a place rather than a form. It is never evidence. No
+photograph is captioned as a customer, a seller, a partner or a user, and no name,
+quote, role or rating is ever attached to one.
+
+**What may be photographed**
+
+- Real people at real work, in neutral settings: a desk, a wall, a window, a
+  laptop, a phone.
+- Licensed from Unsplash, with the photographer and the photo address recorded in
+  `docs/credits-photography.md` before the file is committed.
+
+**What may never be photographed**
+
+- Money in any form: fanned cash, a wallet, a hand holding notes, a payout
+  screenshot.
+- A handshake, a high five, a thumbs up.
+- A person pointing at a laptop screen, or a group gathered around one.
+- Anything that reads as a testimonial, a rating or a before-and-after.
+
+**How it is used**
+
+- Decorative photographs carry `alt=""`. A photograph never carries information a
+  person needs, so it is never the only place a fact lives.
+- At most two photographs in the auth panel. At most one photograph above the
+  fold inside the app.
+- Each file is at most 200 KB. `components/ds/imagery.test.ts` checks every file
+  in `public/images/photography/`, and checks that every image in rendered output
+  carries an `alt` attribute.
+- Shown with `object-cover` in a `rounded-xl` or pill frame, with a 1px border or
+  no border at all. No overlay, no gradient, no filter, no duotone.
+- Never behind text: the copy sits beside the photograph, not on it.
+- Loaded lazily, and never requested on a phone. A photograph is the first thing
+  to go when a connection is slow.
+
+The approved files, their photographers and their addresses are in
+`docs/credits-photography.md`.
 
 ---
 
@@ -307,6 +393,7 @@ same props.
 | `lib/design/contrast.test.ts` | The palette in the CSS equals the palette in the tokens; every pair reaches its minimum; the dark block stays off. |
 | `components/ds/design-system.test.ts` | One `h1`; a status carries a word and an icon; the table has a phone shape; the confirmation is locked until the word is typed. |
 | `components/ds/tokens-only.test.ts` | No hard-coded hex in a component; no gradient; no emoji in rendered copy. |
+| `components/ds/imagery.test.ts` | Every rendered image carries an `alt` attribute, and every file in `public/images/photography/` is at most 200 KB. |
 
 The style guide at `/design` shows every token with its measured ratio, every
 primitive in every state, and every composed component with realistic props. It is

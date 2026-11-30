@@ -50,12 +50,15 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft"
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight"
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut"
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/ssr/ArrowUp"
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight"
 import { BankIcon } from "@phosphor-icons/react/dist/ssr/Bank"
+import { BookOpenIcon } from "@phosphor-icons/react/dist/ssr/BookOpen"
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown"
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft"
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight"
 import { CaretUpDownIcon } from "@phosphor-icons/react/dist/ssr/CaretUpDown"
 import { CaretUpIcon } from "@phosphor-icons/react/dist/ssr/CaretUp"
+import { ChartLineIcon } from "@phosphor-icons/react/dist/ssr/ChartLine"
 import { ChatCircleIcon } from "@phosphor-icons/react/dist/ssr/ChatCircle"
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle"
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check"
@@ -63,6 +66,7 @@ import { CircleDashedIcon } from "@phosphor-icons/react/dist/ssr/CircleDashed"
 import { CircleIcon } from "@phosphor-icons/react/dist/ssr/Circle"
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr/CircleNotch"
 import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock"
+import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins"
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy"
 import { CreditCardIcon } from "@phosphor-icons/react/dist/ssr/CreditCard"
 import { CursorClickIcon } from "@phosphor-icons/react/dist/ssr/CursorClick"
@@ -73,6 +77,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimpl
 import { EyeIcon } from "@phosphor-icons/react/dist/ssr/Eye"
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/ssr/EyeSlash"
 import { FacebookLogoIcon } from "@phosphor-icons/react/dist/ssr/FacebookLogo"
+import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix"
 import { GlobeIcon } from "@phosphor-icons/react/dist/ssr/Globe"
 import { HeartIcon } from "@phosphor-icons/react/dist/ssr/Heart"
 import { HourglassIcon } from "@phosphor-icons/react/dist/ssr/Hourglass"
@@ -89,20 +94,25 @@ import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package"
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/ssr/PaperPlaneTilt"
 import { PauseCircleIcon } from "@phosphor-icons/react/dist/ssr/PauseCircle"
 import { PencilLineIcon } from "@phosphor-icons/react/dist/ssr/PencilLine"
+import { PercentIcon } from "@phosphor-icons/react/dist/ssr/Percent"
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus"
 import { ProhibitIcon } from "@phosphor-icons/react/dist/ssr/Prohibit"
 import { ProhibitInsetIcon } from "@phosphor-icons/react/dist/ssr/ProhibitInset"
 import { QrCodeIcon } from "@phosphor-icons/react/dist/ssr/QrCode"
+import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt"
 import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck"
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/ssr/ShareNetwork"
 import { ShieldIcon } from "@phosphor-icons/react/dist/ssr/Shield"
 import { ShieldWarningIcon } from "@phosphor-icons/react/dist/ssr/ShieldWarning"
+import { ShoppingBagIcon } from "@phosphor-icons/react/dist/ssr/ShoppingBag"
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/ssr/SidebarSimple"
 import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut"
+import { SquaresFourIcon } from "@phosphor-icons/react/dist/ssr/SquaresFour"
 import { StorefrontIcon } from "@phosphor-icons/react/dist/ssr/Storefront"
 import { TargetIcon } from "@phosphor-icons/react/dist/ssr/Target"
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash"
 import { TrendUpIcon } from "@phosphor-icons/react/dist/ssr/TrendUp"
+import { UserIcon } from "@phosphor-icons/react/dist/ssr/User"
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users"
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning"
@@ -172,16 +182,24 @@ export const ArrowLeft = /* @__PURE__ */ createIcon(ArrowLeftIcon)
 export const ArrowRight = /* @__PURE__ */ createIcon(ArrowRightIcon)
 export const ArrowSquareOut = /* @__PURE__ */ createIcon(ArrowSquareOutIcon)
 export const ArrowUp = /* @__PURE__ */ createIcon(ArrowUpIcon)
+export const ArrowsLeftRight = /* @__PURE__ */ createIcon(ArrowsLeftRightIcon)
+export const BookOpen = /* @__PURE__ */ createIcon(BookOpenIcon)
 export const CaretDown = /* @__PURE__ */ createIcon(CaretDownIcon)
 export const CaretLeft = /* @__PURE__ */ createIcon(CaretLeftIcon)
 export const CaretRight = /* @__PURE__ */ createIcon(CaretRightIcon)
 export const CaretUp = /* @__PURE__ */ createIcon(CaretUpIcon)
 export const CaretUpDown = /* @__PURE__ */ createIcon(CaretUpDownIcon)
+export const ChartLine = /* @__PURE__ */ createIcon(ChartLineIcon)
+export const Coins = /* @__PURE__ */ createIcon(CoinsIcon)
 export const DotsSixVertical = /* @__PURE__ */ createIcon(DotsSixVerticalIcon)
 export const DotsThree = /* @__PURE__ */ createIcon(DotsThreeIcon)
+export const GearSix = /* @__PURE__ */ createIcon(GearSixIcon)
 export const House = /* @__PURE__ */ createIcon(HouseIcon)
 export const List = /* @__PURE__ */ createIcon(ListIcon)
 export const MagnifyingGlass = /* @__PURE__ */ createIcon(MagnifyingGlassIcon)
+export const Percent = /* @__PURE__ */ createIcon(PercentIcon)
+export const Receipt = /* @__PURE__ */ createIcon(ReceiptIcon)
+export const ShoppingBag = /* @__PURE__ */ createIcon(ShoppingBagIcon)
 export const SidebarSimple = /* @__PURE__ */ createIcon(SidebarSimpleIcon)
 
 // Actions.
@@ -197,7 +215,9 @@ export const Plus = /* @__PURE__ */ createIcon(PlusIcon)
 export const QrCode = /* @__PURE__ */ createIcon(QrCodeIcon)
 export const ShareNetwork = /* @__PURE__ */ createIcon(ShareNetworkIcon)
 export const SignOut = /* @__PURE__ */ createIcon(SignOutIcon)
+export const SquaresFour = /* @__PURE__ */ createIcon(SquaresFourIcon)
 export const Trash = /* @__PURE__ */ createIcon(TrashIcon)
+export const User = /* @__PURE__ */ createIcon(UserIcon)
 export const X = /* @__PURE__ */ createIcon(XIcon)
 
 // Objects and places.

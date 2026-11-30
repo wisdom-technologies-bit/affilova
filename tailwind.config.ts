@@ -88,6 +88,36 @@ const config: Config = {
           DEFAULT: 'hsl(var(--info))',
           subtle: 'hsl(var(--info-subtle))',
         },
+        // Tints: a chip surface and the foreground measured on it, plus the one
+        // quiet row background. `bg-tint-green-bg` / `text-tint-green-fg`.
+        tint: {
+          green: {
+            bg: 'hsl(var(--tint-green-bg) / <alpha-value>)',
+            fg: 'hsl(var(--tint-green-fg) / <alpha-value>)',
+          },
+          amber: {
+            bg: 'hsl(var(--tint-amber-bg) / <alpha-value>)',
+            fg: 'hsl(var(--tint-amber-fg) / <alpha-value>)',
+          },
+          blue: {
+            bg: 'hsl(var(--tint-blue-bg) / <alpha-value>)',
+            fg: 'hsl(var(--tint-blue-fg) / <alpha-value>)',
+          },
+          violet: {
+            bg: 'hsl(var(--tint-violet-bg) / <alpha-value>)',
+            fg: 'hsl(var(--tint-violet-fg) / <alpha-value>)',
+          },
+          neutral: {
+            bg: 'hsl(var(--tint-neutral-bg) / <alpha-value>)',
+            fg: 'hsl(var(--tint-neutral-fg) / <alpha-value>)',
+          },
+        },
+        // The dark surface the one feature card uses, and its two text colours.
+        feature: {
+          DEFAULT: 'hsl(var(--feature-surface) / <alpha-value>)',
+          foreground: 'hsl(var(--feature-foreground) / <alpha-value>)',
+          'foreground-muted': 'hsl(var(--feature-foreground-muted) / <alpha-value>)',
+        },
         brand: {
           50: 'hsl(var(--brand-50) / <alpha-value>)',
           100: 'hsl(var(--brand-100) / <alpha-value>)',
@@ -171,11 +201,11 @@ const config: Config = {
         'control-sm': '36px',
         'control-md': '44px',
         'control-lg': '52px',
-        'topbar': '56px',
-        'sidebar': '256px',
+        'topbar': '64px',
+        'sidebar': '264px',
       },
       maxWidth: {
-        dashboard: '1152px',
+        dashboard: '1280px',
         public: '1200px',
         reading: '70ch',
       },

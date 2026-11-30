@@ -27,6 +27,7 @@ import { AnalyticsPanel } from "@/components/affiliate/analytics-panel"
 import { CommissionsPanel } from "@/components/affiliate/commissions-panel"
 import { JoinOutcome } from "@/components/affiliate/join-outcome"
 import { LinksView } from "@/components/affiliate/links-view"
+import { DateRangePicker } from "@/components/affiliate/date-range-picker"
 import { MarketplaceBrowser } from "@/components/affiliate/marketplace-browser"
 import { OverviewPanel } from "@/components/affiliate/overview-panel"
 import { PerformanceTable } from "@/components/affiliate/performance-table"
@@ -102,6 +103,17 @@ const SERIES: DailyPoint[] = [
   { day: "2026-11-19", clicks: 236, uniqueClicks: 161, orders: 9, commissionKobo: 465_000 },
   { day: "2026-11-20", clicks: 192, uniqueClicks: 142, orders: 7, commissionKobo: 300_000 },
 ]
+
+const EMPTY_OVERVIEW: Overview = {
+  clicks: 0,
+  uniqueClicks: 0,
+  orders: 0,
+  revenueKobo: 0,
+  commissionKobo: 0,
+  conversionBps: 0,
+  epcKoboPer100Clicks: 0,
+  balance: { pendingKobo: 0, availableKobo: 0, totalKobo: 0, negative: false },
+}
 
 const PRODUCTS: MarketplaceItem[] = [
   {
@@ -358,16 +370,64 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
         createElement(
           "div",
           null,
-          createElement(PageHeader, { title: "Overview" }),
-          createElement(OverviewPanel, {
-            range: range(),
-            today: "2026-11-20",
-            overview: OVERVIEW,
-            series: SERIES,
+          createElement(PageHeader, {
+            title: "Overview",
+            actions: createElement(DateRangePicker, { value: range(), basePath: "/", today: "2026-11-20" }),
           }),
+          createElement(
+            "div",
+            { className: "mt-6" },
+            createElement(OverviewPanel, {
+              range: range(),
+              today: "2026-11-20",
+              overview: OVERVIEW,
+              series: SERIES,
+            }),
+          ),
         ),
       ),
     )
+
+    // The other three states of the same page, with the same header.
+    for (const [name, props] of [
+      [
+        "overview-empty",
+        { overview: EMPTY_OVERVIEW, series: [] },
+      ],
+      [
+        "overview-loading",
+        { overview: null, series: [], loading: true },
+      ],
+      [
+        "overview-error",
+        { overview: null, series: [], error: "The numbers could not be loaded just now." },
+      ],
+    ] as const) {
+      writeScreen(
+        name,
+        "Overview",
+        page(
+          "affiliate",
+          createElement(
+            "div",
+            null,
+            createElement(PageHeader, {
+              title: "Overview",
+              actions: createElement(DateRangePicker, { value: range(), basePath: "/", today: "2026-11-20" }),
+            }),
+            createElement(
+              "div",
+              { className: "mt-6" },
+              createElement(OverviewPanel, {
+                range: range(),
+                today: "2026-11-20",
+                ...props,
+              }),
+            ),
+          ),
+        ),
+      )
+    }
 
     writeScreen(
       "marketplace",

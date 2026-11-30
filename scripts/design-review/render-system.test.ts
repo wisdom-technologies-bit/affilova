@@ -42,6 +42,7 @@ vi.mock("@/lib/affiliate/read-actions", () => ({
 
 import { AppShell } from "@/components/app-shell/app-shell"
 import { AuthShell } from "@/components/auth/auth-shell"
+import { FormAlert } from "@/components/auth/form-alert"
 import { SignInForm } from "@/components/auth/sign-in-form"
 import { SignUpForm } from "@/components/auth/sign-up-form"
 import { ProductList } from "@/components/catalog/product-list"
@@ -195,7 +196,9 @@ function document(styles: string, title: string, body: string): string {
 }
 
 function writeScreen(styles: string, name: string, title: string, body: string): void {
-  const html = document(styles, title, body).replaceAll('src="/brand/', 'src="./brand/')
+  const html = document(styles, title, body)
+    .replaceAll('src="/brand/', 'src="./brand/')
+    .replaceAll('src="/images/', 'src="./images/')
 
   writeFileSync(join(OUTPUT, `${name}.html`), html)
 }
@@ -259,6 +262,55 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
             },
           },
           h(SignUpForm),
+        ),
+      ),
+    )
+
+    // The two error states. A sign-in failure is a real state of the form: the
+    // page passes the mapped ?error= value, and the form renders the alert above
+    // the fields. The sign-up failure is the same alert in the same place, so the
+    // screenshot shows what a person sees when the server refuses.
+    writeScreen(
+      styles,
+      "sign-in-error",
+      "Sign in",
+      renderToStaticMarkup(
+        h(
+          AuthShell,
+          {
+            panel: {
+              heading: "Welcome back.",
+              body: "Sign in to manage your products, links and earnings.",
+            },
+          },
+          h(SignInForm, { error: "callback_failed" }),
+        ),
+      ),
+    )
+
+    writeScreen(
+      styles,
+      "sign-up-error",
+      "Create an account",
+      renderToStaticMarkup(
+        h(
+          AuthShell,
+          {
+            panel: {
+              heading: "Sell and promote, in one place.",
+              body: "One account for your products, your links and the money you have earned.",
+            },
+          },
+          h(
+            "div",
+            null,
+            h(
+              FormAlert,
+              { variant: "error" },
+              "That address already has an account. Sign in instead.",
+            ),
+            h(SignUpForm),
+          ),
         ),
       ),
     )

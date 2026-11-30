@@ -1,14 +1,21 @@
 import Link from "next/link"
-import { CursorClick } from "@/components/ds/icons"
 
+import {
+  Bank,
+  Clock,
+  Coins,
+  CursorClick,
+  Percent,
+  Receipt,
+  Target,
+  Users,
+} from "@/components/ds/icons"
 import { ClicksChart } from "@/components/affiliate/clicks-chart"
 import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ds/empty-state"
 import { InlineAlert } from "@/components/ds/inline-alert"
 import { DataTable, type Column } from "@/components/affiliate/data-table"
-import { DateRangePicker } from "@/components/affiliate/date-range-picker"
-import { KpiCard } from "@/components/affiliate/kpi-card"
-import { SkeletonKpis, SkeletonRows } from "@/components/affiliate/skeletons"
+import { FeatureKpi, KpiCard } from "@/components/affiliate/kpi-card"
+import { SkeletonChart, SkeletonKpis, SkeletonRows } from "@/components/affiliate/skeletons"
 import { ErrorNotice } from "@/components/affiliate/status-pill"
 import { formatBpsPercent, formatCount, HOW_CALCULATED, METRICS } from "@/lib/affiliate/definitions"
 import type { DailyPoint, Overview } from "@/lib/affiliate/read-types"
@@ -16,22 +23,101 @@ import { formatNaira } from "@/lib/catalog/money"
 import { formatLagosDate } from "@/lib/catalog/format"
 import type { LagosRange } from "@/lib/dates/lagos"
 
-// The affiliate overview: eight numbers, a chart and the daily table, all for
-// one range of Lagos days.
+// The affiliate overview: eight numbers, a chart and the daily table, all for one
+// range of Lagos days.
+//
+// The order is the order a person asks the question in: what did I earn, what
+// happened, and what is every day's share of it. One card carries the money the
+// page is about, on the dark feature surface, and the other seven stay quiet
+// white cards with a mark in the corner.
 //
 // The definitions are not decoration. Each card carries its sentence on hover,
 // and the same sentences sit in the "How these are calculated" disclosure, so
 // nobody has to guess what "Earnings per 100 clicks" means.
+//
+// Nothing here invents a comparison. The read actions return totals for one
+// range and nothing to compare them with, so no card shows a change chip and no
+// chart draws a previous period. An empty range is a designed panel, not an
+// apology: it says what is missing and offers the one thing to do next.
+
+/** The mark in each card's disc. Decorative: the label carries the meaning. */
+const KPI_ICONS = {
+  clicks: CursorClick,
+  uniqueClicks: Users,
+  orders: Receipt,
+  conversion: Percent,
+  epc: Target,
+  pending: Clock,
+  available: Bank,
+} as const
+
+/**
+ * The one photograph inside the app: a creator's desk, in the empty state, where
+ * it is doing real work (it is the thing the steps below it talk about). It is
+ * decorative, so it carries alt="", and it is lazy: it is the first thing not to
+ * load on a slow connection.
+ *
+ * A plain <img> rather than next/image, because next.config.mjs turns the image
+ * optimiser off: the component would render the same element and add its client
+ * runtime to the page for nothing. The width and the height are still stated, so
+ * the 16:9 box is reserved before the file arrives.
+ */
+function EmptyOverview() {
+  const steps = ["Browse the marketplace", "Choose a product", "Copy your link"]
+
+  return (
+    <section
+      aria-labelledby="overview-empty-heading"
+      className="grid overflow-hidden rounded-xl border border-border bg-background md:grid-cols-2"
+    >
+      <div className="relative aspect-video md:aspect-auto md:h-full">
+        <img
+          src="/images/photography/dashboard-promo.jpg"
+          alt=""
+          width={1280}
+          height={720}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+      </div>
+
+      <div className="p-6 sm:p-8">
+        <h2 id="overview-empty-heading" className="text-h2 text-foreground">
+          Create your first tracked link
+        </h2>
+
+        <ol className="mt-4 space-y-3">
+          {steps.map((step, index) => (
+            <li key={step} className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="tabular mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-caption font-medium text-brand-700"
+              >
+                {index + 1}
+              </span>
+              <span className="text-dense text-text-muted">{step}</span>
+            </li>
+          ))}
+        </ol>
+
+        <Button asChild className="mt-6">
+          <Link href="/marketplace">Find a product to promote</Link>
+        </Button>
+      </div>
+    </section>
+  )
+}
 
 export function OverviewPanel({
   range,
-  today,
   overview,
   series,
   error = null,
   loading = false,
 }: {
   range: LagosRange
+  /** The Lagos day the page was rendered, kept for callers that still pass it. */
   today: string
   overview: Overview | null
   series: readonly DailyPoint[]
@@ -62,28 +148,51 @@ export function OverviewPanel({
     overview.orders === 0 &&
     overview.commissionKobo === 0
 
+  const fromLabel = formatLagosDate(`${range.from}T12:00:00Z`)
+  const toLabel = formatLagosDate(`${range.to}T12:00:00Z`)
+
   return (
     <div className="space-y-6">
-      <DateRangePicker value={range} basePath="/" today={today} />
-
       {error === null ? null : <ErrorNotice message={error} />}
 
       {loading || overview === null ? (
         <>
-          <SkeletonKpis cards={8} />
+          <SkeletonKpis cards={8} feature />
+          <SkeletonChart />
           <SkeletonRows rows={4} label="Loading the daily numbers" />
         </>
       ) : (
         <>
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <KpiCard metric={METRICS.clicks} value={formatCount(overview.clicks)} />
-            <KpiCard metric={METRICS.uniqueClicks} value={formatCount(overview.uniqueClicks)} />
-            <KpiCard metric={METRICS.orders} value={formatCount(overview.orders)} />
-            <KpiCard metric={METRICS.conversion} value={formatBpsPercent(overview.conversionBps)} />
-            <KpiCard metric={METRICS.epc} value={formatNaira(overview.epcKoboPer100Clicks)} />
-            <KpiCard metric={METRICS.commission} value={formatNaira(overview.commissionKobo)} />
-            <KpiCard metric={METRICS.pending} value={formatNaira(overview.balance.pendingKobo)} />
-            <KpiCard metric={METRICS.available} value={formatNaira(overview.balance.availableKobo)} />
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <FeatureKpi metric={METRICS.commission} value={formatNaira(overview.commissionKobo)} />
+            <KpiCard metric={METRICS.clicks} value={formatCount(overview.clicks)} icon={KPI_ICONS.clicks} />
+            <KpiCard
+              metric={METRICS.uniqueClicks}
+              value={formatCount(overview.uniqueClicks)}
+              icon={KPI_ICONS.uniqueClicks}
+            />
+            <KpiCard metric={METRICS.orders} value={formatCount(overview.orders)} icon={KPI_ICONS.orders} />
+            <KpiCard
+              metric={METRICS.conversion}
+              value={formatBpsPercent(overview.conversionBps)}
+              icon={KPI_ICONS.conversion}
+            />
+            <KpiCard
+              metric={METRICS.epc}
+              value={formatNaira(overview.epcKoboPer100Clicks)}
+              icon={KPI_ICONS.epc}
+            />
+            <KpiCard
+              metric={METRICS.pending}
+              value={formatNaira(overview.balance.pendingKobo)}
+              icon={KPI_ICONS.pending}
+            />
+            <KpiCard
+              metric={METRICS.available}
+              value={formatNaira(overview.balance.availableKobo)}
+              icon={KPI_ICONS.available}
+              className="lg:col-span-2"
+            />
           </dl>
 
           {overview.balance.negative ? (
@@ -94,7 +203,33 @@ export function OverviewPanel({
             </InlineAlert>
           ) : null}
 
-          <details className="rounded-md border border-border px-4 py-3">
+          {isEmpty ? (
+            <EmptyOverview />
+          ) : (
+            <>
+              <ClicksChart
+                points={series}
+                title="Clicks per day"
+                subtitle={METRICS.clicks.definition}
+                rangeLabel={`${fromLabel} to ${toLabel}`}
+              />
+
+              <section aria-labelledby="overview-daily-heading" className="space-y-2">
+                <h2 id="overview-daily-heading" className="text-h3 text-foreground">
+                  Every day in the range
+                </h2>
+                <DataTable
+                  caption={`Daily clicks, orders and commission from ${range.from} to ${range.to}`}
+                  columns={columns}
+                  rows={series}
+                  rowKey={(point) => point.day}
+                  emptyMessage="No days in this range."
+                />
+              </section>
+            </>
+          )}
+
+          <details className="rounded-lg border border-border bg-background px-4 py-3">
             <summary className="focus-ring inline-flex min-h-control-md cursor-pointer items-center rounded-sm text-dense font-medium text-foreground">
               How these are calculated
             </summary>
@@ -109,34 +244,6 @@ export function OverviewPanel({
               ))}
             </dl>
           </details>
-
-          {isEmpty ? (
-            <EmptyState
-              icon={<CursorClick className="h-5 w-5" />}
-              title="Nothing happened in these days yet."
-              description="Pick a product in the marketplace and share your link. Clicks appear here within a few minutes of the first visit."
-              primaryAction={
-                <Button asChild>
-                  <Link href="/marketplace">Find a product to promote</Link>
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              <ClicksChart points={series} title={`Clicks per day, ${range.from} to ${range.to}`} />
-
-              <div>
-                <h2 className="mb-2 text-dense font-semibold text-foreground">Every day in the range</h2>
-                <DataTable
-                  caption={`Daily clicks, orders and commission from ${range.from} to ${range.to}`}
-                  columns={columns}
-                  rows={series}
-                  rowKey={(point) => point.day}
-                  emptyMessage="No days in this range."
-                />
-              </div>
-            </>
-          )}
         </>
       )}
     </div>

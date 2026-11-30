@@ -1,4 +1,5 @@
-import { PageHeader } from "@/components/app-shell/page-header"
+import { PageHeader } from "@/components/ds/page-header"
+import { DateRangePicker } from "@/components/affiliate/date-range-picker"
 import { OverviewPanel } from "@/components/affiliate/overview-panel"
 import { ErrorNotice } from "@/components/affiliate/status-pill"
 import { getDailySeriesAction, getOverviewAction } from "@/lib/affiliate/read-actions"
@@ -9,6 +10,10 @@ import { readRange, type SearchParams } from "@/lib/dates/range-params"
 // The affiliate overview. Two reads in parallel: the totals and the daily
 // series. A failed read shows one sentence and leaves the rest of the page
 // standing, so the date range still works while the database is unhappy.
+//
+// The range control sits in the page header, on the right of the title, because
+// it belongs to the page rather than to one card: it changes every number below
+// it, including the chart and the table.
 
 export default async function AffiliateOverviewPage({
   searchParams,
@@ -30,9 +35,16 @@ export default async function AffiliateOverviewPage({
 
   return (
     <>
-      <PageHeader title="Overview" />
-      {rangeError === null ? null : <ErrorNotice message={rangeError} />}
-      <div className="mt-4">
+      <PageHeader
+        title="Overview"
+        actions={<DateRangePicker value={range} basePath="/" today={lagosDayOf(now)} />}
+      />
+      {rangeError === null ? null : (
+        <div className="mt-4">
+          <ErrorNotice message={rangeError} />
+        </div>
+      )}
+      <div className="mt-6">
         <OverviewPanel
           range={range}
           today={lagosDayOf(now)}

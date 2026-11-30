@@ -206,7 +206,8 @@ describe("the overview", () => {
     }
 
     expect(text(markup)).toContain("How these are calculated")
-    expect(text(markup)).toContain("Clicks per day, 2026-11-14 to 2026-11-20")
+    expect(text(markup)).toContain("Clicks per day")
+    expect(text(markup)).toContain("14 Nov 2026 to 20 Nov 2026")
     expect(text(markup)).toContain("Every day in the range")
     expect(text(markup)).toContain("18 Nov 2026")
     expect(markup).toContain("<table")
@@ -222,8 +223,76 @@ describe("the overview", () => {
       }),
     )
 
-    expect(text(markup)).toContain("Nothing happened in these days yet")
+    expect(text(markup)).toContain("Create your first tracked link")
     expect(markup).toContain('href="/marketplace"')
+  })
+
+  it("keeps the money card dark, and only that one", () => {
+    const markup = html(
+      createElement(OverviewPanel, {
+        range: range(),
+        today: "2026-11-20",
+        overview: OVERVIEW,
+        series: SERIES,
+      }),
+    )
+
+    // One feature surface on the page, holding the commission the page is about.
+    expect(markup.match(/bg-feature\b/g) ?? []).toHaveLength(1)
+    expect(markup).toContain("text-feature-foreground")
+    expect(markup).toContain("col-span-2")
+    expect(text(markup)).toContain("Commission earned")
+  })
+
+  it("shows no change chip, because the read returns no comparison", () => {
+    const markup = text(
+      html(
+        createElement(OverviewPanel, {
+          range: range(),
+          today: "2026-11-20",
+          overview: OVERVIEW,
+          series: SERIES,
+        }),
+      ),
+    )
+
+    expect(markup).not.toMatch(/up \d+%/i)
+    expect(markup).not.toMatch(/from the previous period/i)
+    expect(markup).not.toMatch(/down \d+%/i)
+  })
+
+  it("survives values long enough to break a card", () => {
+    const huge: Overview = {
+      ...OVERVIEW,
+      clicks: 987_654_321,
+      uniqueClicks: 876_543_210,
+      orders: 765_432,
+      commissionKobo: 9_876_543_210_00,
+      epcKoboPer100Clicks: 123_456_789_00,
+      balance: {
+        pendingKobo: 1_234_567_890_00,
+        availableKobo: 9_876_543_210_00,
+        totalKobo: 11_111_110_900_00,
+        negative: false,
+      },
+    }
+
+    const markup = html(
+      createElement(OverviewPanel, {
+        range: range(),
+        today: "2026-11-20",
+        overview: huge,
+        series: SERIES,
+      }),
+    )
+
+    // Every figure is still on the page, and the value is tabular so a column of
+    // them lines up rather than shifting as the digits change.
+    expect(text(markup)).toContain("₦9,876,543,210")
+    expect(text(markup)).toContain("987,654,321")
+    expect(markup).toContain("tabular")
+    // Nothing is truncated to an ellipsis in the markup: the card wraps instead.
+    expect(text(markup)).not.toContain("…")
   })
 
   it("shows skeletons while loading and no numbers", () => {

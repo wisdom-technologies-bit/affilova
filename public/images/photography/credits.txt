@@ -1,0 +1,23 @@
+Photography credits
+
+The three photographs in public/images/photography/ are licensed under the
+Unsplash License (free to use, no permission needed, no attribution required).
+They are credited here because the design system asks for it.
+
+auth-main.jpg
+  Photographer: Daniel Thomas (@spintracer)
+  Photo: https://unsplash.com/photos/woman-using-laptop-in-workspace-HA-0i0E7sq4
+  Description: A woman with long braids using a laptop at a desk in a workspace.
+  Licence: Unsplash License
+
+auth-secondary.jpg
+  Photographer: Maiye Jeremiah (@seyce)
+  Photo: https://unsplash.com/photos/a-man-sitting-at-a-table-holding-a-cell-phone-wrRXENb8_1o
+  Description: A man sitting at a table holding a cell phone.
+  Licence: Unsplash License
+
+dashboard-promo.jpg
+  Photographer: Ayoola Salako
+  Photo: https://unsplash.com/photos/black-laptop-computer-on-brown-wooden-table-BPZX9pTacXE
+  Description: A creator's desk with a laptop and a podcast recorder, Lagos, Nigeria.
+  Licence: Unsplash License

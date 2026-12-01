@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo"
 import { cn } from "@/lib/utils"
 
 import { AppSwitcher, type SwitcherApp } from "./app-switcher"
+import { NAV_ICONS } from "./nav-icons"
 import { shellPath, type NavItem, type ShellApp } from "./navigation"
 
 // The section list, shared by the fixed sidebar and the mobile drawer.
@@ -42,7 +43,7 @@ export function SidebarNav({
       <ul className="flex flex-col gap-1">
         {items.map((item) => {
           const active = item.path === current
-          const Icon = item.icon
+          const Icon = NAV_ICONS[item.icon]
 
           return (
             <li key={item.path}>

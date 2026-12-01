@@ -11,8 +11,11 @@
 //   * Inter loaded. `document.fonts` has an entry for the family and its status
 //     is `loaded`; `document.fonts.check` agrees.
 //   * No serif fallback. Every element's computed font-family starts with the
-//     Inter family. A page where `--font-inter` is missing computes to the
-//     browser default, which is a serif, and this catches it.
+//     Inter family, or with the monospace stack `--font-mono` declares. A page
+//     where `--font-inter` is missing computes to the browser default, which is
+//     a serif, and this catches it. The monospace stack is the one other family
+//     the design system ships (a short link, a version number, an id), so it is
+//     allowed by name; anything else, and any serif, still fails.
 //   * Every image loaded. `complete` is true and `naturalWidth` is greater than
 //     zero, for every <img> in the document.
 //   * No console errors. console.error, an uncaught exception and a failed
@@ -219,6 +222,10 @@ export function reviewAssertionScript(): string {
       return face.family.replace(/["']/g, "") === "Inter";
     });
 
+    // The one other stack app/globals.css declares, by name. A screen may set a
+    // link or an id in it; nothing else is a deliberate family.
+    var MONOSPACE = ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"];
+
     var result = {
       title: document.title,
       width: window.innerWidth,
@@ -227,7 +234,7 @@ export function reviewAssertionScript(): string {
       fontCheck: document.fonts.check("15px Inter"),
       families: families,
       serif: Object.keys(families).filter(function (family) {
-        return family !== "" && !/^Inter/i.test(family);
+        return family !== "" && !/^Inter/i.test(family) && MONOSPACE.indexOf(family) === -1;
       }),
       images: images,
       imagesBroken: images.filter(function (image) {

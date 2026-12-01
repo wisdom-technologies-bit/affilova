@@ -18,9 +18,17 @@ import { copyAssets, fontClass, reviewCss } from "./styles"
 // The stylesheet is the one the build emitted, with the self-hosted Inter files
 // inlined, so the pages render with no request to anything.
 
+// The pathname the shell reads, so a screenshot of /products marks Products in
+// the sidebar rather than Overview. The style guide is at /design, which is not a
+// section, so its screenshot correctly marks nothing. The shell decides the
+// current section from the visible path (components/app-shell/navigation.ts), so
+// this is the one thing a review page has to tell it, and each screen sets its
+// own below.
+const navigation = vi.hoisted(() => ({ pathname: "/" }))
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/",
+  usePathname: () => navigation.pathname,
   redirect: vi.fn(),
 }))
 
@@ -196,6 +204,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
     writeFileSync(join(OUTPUT, "app.css"), styles)
 
     // The style guide, in the admin shell, exactly as the route renders it.
+    navigation.pathname = "/design"
+
     writeScreen(
       styles,
       "style-guide",
@@ -204,6 +214,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
     )
 
     // Sign in and sign up, in the auth shell.
+    navigation.pathname = "/sign-in"
+
     writeScreen(
       styles,
       "sign-in",
@@ -221,6 +233,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
         ),
       ),
     )
+
+    navigation.pathname = "/sign-up"
 
     writeScreen(
       styles,
@@ -244,6 +258,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
     // page passes the mapped ?error= value, and the form renders the alert above
     // the fields. The sign-up failure is the same alert in the same place, so the
     // screenshot shows what a person sees when the server refuses.
+    navigation.pathname = "/sign-in"
+
     writeScreen(
       styles,
       "sign-in-error",
@@ -261,6 +277,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
         ),
       ),
     )
+
+    navigation.pathname = "/sign-up"
 
     writeScreen(
       styles,
@@ -291,6 +309,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", (
 
     // The merchant product list: the page header, the description row and the
     // list itself with four products in four states.
+    navigation.pathname = "/products"
+
     writeScreen(
       styles,
       "merchant-products",

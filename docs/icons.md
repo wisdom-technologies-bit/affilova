@@ -145,6 +145,24 @@ These had no lucide equivalent in the codebase and are new to the approved set:
 | `Megaphone` | The affiliate role card. |
 | `CaretUpDown` | A sortable table header. |
 
+### Icons added for the share buttons
+
+The four services a tracked link is shared with, as their own brand marks rather
+than a stand-in glyph. Before this pass WhatsApp borrowed `ChatCircle`, and X and
+Telegram shared one paper plane, so two different services wore the same mark.
+
+| Phosphor | Used for |
+| --- | --- |
+| `WhatsappLogo` | The WhatsApp share button. |
+| `XLogo` | The X share button. |
+| `FacebookLogo` | The Facebook share button. Already in the set; moved into this group. |
+| `TelegramLogo` | The Telegram share button. |
+
+A brand mark is only ever drawn beside the service's name: the button's
+accessible name is "Share on WhatsApp", and from 1024px the word is visible next
+to the mark. The mark never carries a tone, is never filled for a status, and is
+never the only thing that says where a link goes.
+
 ## Sizes in the shadcn primitives
 
 `components/ui/*` keeps the icon sizes shadcn generated with (`size-4`,
@@ -221,6 +239,20 @@ Three things about the Phosphor weight, checked rather than assumed:
    path data: 193.8 KB raw, 44.5 KB gzip, holding all 75 approved icons. Every
    route that renders a client component with an icon in it loads that chunk
    whole.
+
+### Measured again, on the marketplace and my-links pass
+
+The pass added three brand marks to the set (`WhatsappLogo`, `XLogo`,
+`TelegramLogo`) and measured both routes it rebuilt, with the same method:
+
+| Route | before the pass | after | change |
+| --- | --- | --- | --- |
+| marketplace (affiliate host) | 554.8 KB raw / 154.4 KB gzip | 568.0 KB raw / 158.6 KB gzip | +13.2 KB raw / +4.2 KB gzip |
+| my links (affiliate host) | 550.2 KB raw / 154.2 KB gzip | 559.1 KB raw / 157.0 KB gzip | +8.9 KB raw / +2.8 KB gzip |
+
+That is the three new marks, each of which carries six weights like every other
+icon in the set, plus the card, the toolbar and the row, which are client
+components. I did not separate the two costs.
 
 So the per-page rise is the compressed share of a shared chunk of six-weight
 icons, and it is paid once per visit rather than once per icon. The safe fix is

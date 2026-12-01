@@ -360,8 +360,8 @@ describe("the marketplace", () => {
     expect(text(markup)).toContain("Calm notebook")
     expect(text(markup)).toContain("Ada Press")
     expect(text(markup)).toContain("₦2,500")
-    expect(text(markup)).toContain("25%")
-    expect(text(markup)).toContain("1 product shown, more available")
+    expect(text(markup)).toContain("25% commission")
+    expect(text(markup)).toContain("You earn ₦625 on each sale at full price")
     expect(text(markup)).toContain("Load more")
     expect(markup).toContain("c_fill,w_400,h_300,f_auto,q_auto/products/calm")
   })
@@ -369,7 +369,7 @@ describe("the marketplace", () => {
   it("says what to try when nothing matches", () => {
     const markup = html(createElement(MarketplaceResults, { ...base, items: [] }))
 
-    expect(text(markup)).toContain("No products match this search")
+    expect(text(markup)).toContain("No products match these filters")
     expect(text(markup)).toContain("Try a shorter search")
   })
 
@@ -502,10 +502,10 @@ describe("my links", () => {
     expect(text(markup)).toContain("Calm notebook")
     expect(text(markup)).toContain("Active")
     expect(text(markup)).toContain("₦300")
-    expect(text(markup)).toContain("Copy")
-    expect(text(markup)).toContain("QR")
-    expect(text(markup)).toContain("Share")
-    expect(text(markup)).toContain("Parameters")
+    expect(markup).toContain('aria-label="Copy link for Calm notebook"')
+    expect(markup).toContain('aria-label="QR code for Calm notebook"')
+    expect(markup).toContain('aria-label="Share Calm notebook"')
+    expect(markup).toContain('aria-label="Campaign parameters for Calm notebook"')
   })
 
   it("explains how to get a first link when there are none", () => {
@@ -513,8 +513,9 @@ describe("my links", () => {
       createElement(LinksView, { ...base, initialPage: { items: [], nextCursor: null } }),
     )
 
-    expect(text(markup)).toContain("You have no links yet")
-    expect(text(markup)).toContain("Find a product in the marketplace")
+    expect(text(markup)).toContain("Create your first tracked link")
+    expect(text(markup)).toContain("Find a product you may promote in the marketplace")
+    expect(text(markup)).toContain("Share the short link")
     expect(markup).toContain('href="/marketplace"')
   })
 

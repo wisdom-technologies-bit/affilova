@@ -21,6 +21,18 @@ import { describe, expect, it, vi } from "vitest"
 // review pages have to tell it.
 const navigation = vi.hoisted(() => ({ pathname: "/" }))
 
+// The marketplace cover is a Cloudinary URL in the product, which a page opened
+// from disk cannot fetch. These fixtures map two product ids to the repository's
+// own photographs instead, so a screenshot shows a covered card and a designed
+// block side by side. The component is untouched: only the delivery function is
+// replaced, and only in this file.
+const media = vi.hoisted(() => ({ covers: {} as Record<string, string> }))
+
+vi.mock("@/lib/affiliate/media", () => ({
+  productCoverUrl: (publicId: string | null) =>
+    publicId === null ? null : (media.covers[publicId] ?? null),
+}))
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
   usePathname: () => navigation.pathname,
@@ -137,7 +149,7 @@ const PRODUCTS: MarketplaceItem[] = [
     slug: "calm-notebook",
     title: "The Calm Notebook",
     shortDescription: "A lay-flat notebook for people who think on paper.",
-    coverPublicId: null,
+    coverPublicId: "products/calm-notebook",
     vendorName: "Ada Press",
     categorySlug: "books",
     priceKobo: 850_000,
@@ -165,7 +177,7 @@ const PRODUCTS: MarketplaceItem[] = [
     slug: "invoice-templates",
     title: "Freelance invoice templates",
     shortDescription: "Eleven invoice layouts for small studios.",
-    coverPublicId: null,
+    coverPublicId: "products/invoice-templates",
     vendorName: "Studio Kite",
     categorySlug: "templates",
     priceKobo: 450_000,
@@ -186,6 +198,48 @@ const PRODUCTS: MarketplaceItem[] = [
     commissionBps: 3500,
     affiliateApproval: "invite",
     myAccess: "none",
+    myLinkCount: 0,
+  },
+  {
+    productId: "44444444-4444-4444-8444-444444444408",
+    slug: "lagos-photo-pack",
+    title: "Lagos street photo pack",
+    shortDescription: "Forty photographs of the mainland, cleared for commercial use.",
+    coverPublicId: "products/lagos-photo-pack",
+    vendorName: "Mainland Studio",
+    categorySlug: "photos",
+    priceKobo: 1_800_000,
+    commissionBps: 1500,
+    affiliateApproval: "open",
+    myAccess: "none",
+    myLinkCount: 0,
+  },
+  {
+    productId: "44444444-4444-4444-8444-444444444409",
+    slug: "shop-accounts",
+    title: "Shop accounts for small traders",
+    shortDescription: "A twelve page spreadsheet and a short guide to keeping the books.",
+    coverPublicId: null,
+    vendorName: "Kano Trade School",
+    categorySlug: "templates",
+    priceKobo: 380_000,
+    commissionBps: 4000,
+    affiliateApproval: "approval",
+    myAccess: "rejected",
+    myLinkCount: 0,
+  },
+  {
+    productId: "44444444-4444-4444-8444-444444444410",
+    slug: "voice-warmups",
+    title: "Ten minutes of voice warm-ups",
+    shortDescription: "A recorded warm-up for people who talk for a living.",
+    coverPublicId: "products/voice-warmups",
+    vendorName: "North Audio",
+    categorySlug: "audio",
+    priceKobo: 520_000,
+    commissionBps: 5000,
+    affiliateApproval: "approval",
+    myAccess: "blocked",
     myLinkCount: 0,
   },
 ]
@@ -536,6 +590,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
 
     navigation.pathname = "/"
 
+    navigation.pathname = "/"
+
     writeScreen(
       "overview",
       "Overview",
@@ -607,6 +663,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
 
     // The affiliate overview with the reading cursor on a day, which is the only
     // way to capture a hover state from a page that has no script.
+    navigation.pathname = "/"
+
     writeScreen(
       "overview-cursor",
       "Overview",
@@ -756,48 +814,110 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       )
     }
 
-    writeScreen(
-      "marketplace",
-      "Marketplace",
+    // The marketplace, in its five states. The shell is told the visible path is
+    // /marketplace, so the sidebar marks Marketplace. Two of the seven products
+    // are handed one of the repository's own photographs by the delivery stub
+    // above, so the grid shows a covered card and a designed block side by side,
+    // and the seven access states are all on screen at once.
+    navigation.pathname = "/marketplace"
+
+    media.covers = {
+      "products/calm-notebook": "/images/photography/dashboard-promo.jpg",
+      "products/invoice-templates": "/images/photography/auth-secondary.jpg",
+      "products/lagos-photo-pack": "/images/photography/auth-main.jpg",
+    }
+
+    const MARKETPLACE_CATEGORIES = [
+      { slug: "books", name: "Books" },
+      { slug: "templates", name: "Templates" },
+      { slug: "audio", name: "Audio" },
+      { slug: "photos", name: "Photos" },
+    ]
+
+    const marketplaceScreen = (browserProps: Record<string, unknown>): string =>
       page(
         "affiliate",
         createElement(
           "div",
           null,
-          createElement(PageHeader, { title: "Marketplace" }),
+          createElement(PageHeader, {
+            title: "Marketplace",
+            description:
+              "Products from vendors who work with affiliates, with what each sale pays you and what it takes to promote it.",
+            className: "mb-6",
+          }),
           createElement(MarketplaceBrowser, {
             initialPage: { items: PRODUCTS, nextCursor: "next-page" },
             initialError: null,
             initialFilters: { q: "", category: "", minCommissionBps: 0, sort: "newest" },
-            categories: [
-              { slug: "books", name: "Books" },
-              { slug: "templates", name: "Templates" },
-              { slug: "audio", name: "Audio" },
-            ],
+            categories: MARKETPLACE_CATEGORIES,
             cloudName: null,
+            ...browserProps,
           }),
         ),
-      ),
-    )
+      )
 
-    writeScreen(
-      "my-links",
-      "My links",
+    for (const [name, props] of [
+      ["marketplace", {}],
+      [
+        "marketplace-filtered",
+        {
+          initialFilters: { q: "", category: "books", minCommissionBps: 2000, sort: "commission" },
+        },
+      ],
+      ["marketplace-loading", { initialPage: { items: [], nextCursor: null }, loading: true }],
+      ["marketplace-empty", { initialPage: { items: [], nextCursor: null } }],
+      [
+        "marketplace-error",
+        {
+          initialPage: { items: [], nextCursor: null },
+          initialError: "The marketplace could not be loaded just now.",
+        },
+      ],
+    ] as const) {
+      writeScreen(name, "Marketplace", marketplaceScreen(props))
+    }
+
+    // My links, in its four states, with /my-links as the visible path.
+    navigation.pathname = "/my-links"
+
+    const linksScreen = (viewProps: Record<string, unknown>): string =>
       page(
         "affiliate",
         createElement(
           "div",
           null,
-          createElement(PageHeader, { title: "My links" }),
+          createElement(PageHeader, {
+            title: "My links",
+            description: "Every link you have made, with the numbers it recorded in the selected days.",
+            className: "mb-6",
+          }),
           createElement(LinksView, {
             initialPage: { items: LINKS, nextCursor: null },
             initialError: null,
             from: range().from,
             to: range().to,
+            ...viewProps,
           }),
         ),
-      ),
-    )
+      )
+
+    for (const [name, props] of [
+      ["my-links", {}],
+      ["my-links-empty", { initialPage: { items: [], nextCursor: null } }],
+      ["my-links-loading", { initialPage: { items: [], nextCursor: null }, loading: true }],
+      [
+        "my-links-error",
+        {
+          initialPage: { items: [], nextCursor: null },
+          initialError: "Your links could not be loaded just now.",
+        },
+      ],
+    ] as const) {
+      writeScreen(name, "My links", linksScreen(props))
+    }
+
+    navigation.pathname = "/earnings"
 
     writeScreen(
       "earnings",
@@ -817,6 +937,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
         ),
       ),
     )
+
+    navigation.pathname = "/analytics"
 
     writeScreen(
       "analytics",
@@ -843,6 +965,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       ),
     )
 
+    navigation.pathname = "/affiliates"
+
     writeScreen(
       "vendor-requests",
       "Affiliates: requests",
@@ -862,6 +986,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       ),
     )
 
+    navigation.pathname = "/affiliates"
+
     writeScreen(
       "vendor-performance",
       "Affiliates: performance",
@@ -880,6 +1006,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
         ),
       ),
     )
+
+    navigation.pathname = "/affiliates"
 
     writeScreen(
       "vendor-invites",

@@ -110,13 +110,16 @@ import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut"
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/ssr/SquaresFour"
 import { StorefrontIcon } from "@phosphor-icons/react/dist/ssr/Storefront"
 import { TargetIcon } from "@phosphor-icons/react/dist/ssr/Target"
+import { TelegramLogoIcon } from "@phosphor-icons/react/dist/ssr/TelegramLogo"
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash"
 import { TrendUpIcon } from "@phosphor-icons/react/dist/ssr/TrendUp"
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User"
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users"
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
+import { WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr/WhatsappLogo"
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning"
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X"
+import { XLogoIcon } from "@phosphor-icons/react/dist/ssr/XLogo"
 import type { Icon as PhosphorIcon, IconProps as PhosphorIconProps, IconWeight } from "@phosphor-icons/react"
 import { createElement, type ComponentType } from "react"
 
@@ -225,7 +228,6 @@ export const Bank = /* @__PURE__ */ createIcon(BankIcon)
 export const ChatCircle = /* @__PURE__ */ createIcon(ChatCircleIcon)
 export const CreditCard = /* @__PURE__ */ createIcon(CreditCardIcon)
 export const EnvelopeSimple = /* @__PURE__ */ createIcon(EnvelopeSimpleIcon)
-export const FacebookLogo = /* @__PURE__ */ createIcon(FacebookLogoIcon)
 export const Globe = /* @__PURE__ */ createIcon(GlobeIcon)
 export const Heart = /* @__PURE__ */ createIcon(HeartIcon)
 export const Hourglass = /* @__PURE__ */ createIcon(HourglassIcon)
@@ -259,3 +261,13 @@ export const WarningCircle = /* @__PURE__ */ createIcon(WarningCircleIcon)
 // The one icon that means "working": it spins, and the motion is removed under
 // prefers-reduced-motion by the class the button gives it.
 export const CircleNotch = /* @__PURE__ */ createIcon(CircleNotchIcon)
+
+// The four brand marks a link is shared with. They are the service's own glyph,
+// so they are only ever used beside the service's name: as the mark in a share
+// button whose accessible name is the word "Share on WhatsApp", or next to the
+// visible word where there is room for it. A brand mark is never a status, never
+// filled for a tone, and never the only thing that says where a link goes.
+export const FacebookLogo = /* @__PURE__ */ createIcon(FacebookLogoIcon)
+export const TelegramLogo = /* @__PURE__ */ createIcon(TelegramLogoIcon)
+export const WhatsappLogo = /* @__PURE__ */ createIcon(WhatsappLogoIcon)
+export const XLogo = /* @__PURE__ */ createIcon(XLogoIcon)

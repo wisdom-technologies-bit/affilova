@@ -558,6 +558,49 @@ The approved files, their photographers and their addresses are in
   A product with no cover draws a tinted block with a Phosphor mark, never a
   broken image.
 
+### Patterns the marketplace and my-links pass added
+
+- **The photo product card** (`components/affiliate/marketplace-card.tsx`). A
+  16:10 cover with `rounded-t-2xl` on its top corners, a flat category chip on the
+  photo's lower left rather than a gradient over it, and a body in a fixed order:
+  the title (two lines, the whole title in `title`), the vendor as an initials disc
+  and a name, two lines of description, the commission strip, the price, the access
+  chip, and one full-width action at the bottom. The one tinted highlight is the
+  commission strip: a green tint with a "20% commission" chip inside it and the
+  earning in words beside it. The card lifts 2px on `hover:-translate-y-0.5` with
+  `shadow-card` stepping up to `shadow-card-hover`, and both are removed under
+  `motion-reduce`. Unlike the catalog card, the title is the only link: the
+  marketplace card carries a button, and a stretched link would sit under it.
+  A product with no cover draws a tinted block with a `Package` mark.
+- **A figure that is derived, and says so.** The earning on a card is
+  `price in kobo × commission basis points ÷ 10000`, rounded **down** to the whole
+  kobo, in `lib/affiliate/earnings.ts` and tested against a table of cases. It is
+  always written as a sentence ("You earn ₦1,700 on each sale at full price"), it
+  is never printed next to a coupon or a compare-at price, and a product whose
+  earning rounds to nothing shows the commission alone rather than "₦0".
+- **The sticky filter toolbar** (`components/affiliate/marketplace-browser.tsx`).
+  One band under the page header, `sticky top-topbar` so it parks below the 64px
+  topbar, pulled out of the page's gutter with `-mx-6 px-6` and given a bottom
+  border and the page colour so nothing scrolls visibly beside it. Search, the
+  category chips, the two selects and Clear filters all sit in it, and the result
+  count is a polite live region inside it, so the count stays visible while the
+  list scrolls. The chips scroll horizontally on a phone and the selected one is
+  filled with the dark brand and carries a `Check` mark, so the selection is never
+  colour alone. Clear filters is drawn only while a filter is set.
+- **The link row card** (`components/affiliate/links-view.tsx`). One link is a
+  row card, not a table row: a 56px tinted mark or cover, the product title, the
+  link's own labels and status as small chips, the short link in a monospace pill
+  with its copy button, four labelled figures in tabular numerals, and an icon
+  action group with an accessible name on every button. Above three actions the
+  extras move into a `DotsThree` menu. At 390 the row stacks into title, pill and a
+  two-by-two grid of figures.
+- **The copy confirmation.** `CopyButton` copies, then says "Copied" in a polite
+  live region for two seconds and goes quiet. In the link pill the button is
+  icon-only, so the confirmation is drawn next to it rather than inside it, and the
+  button carries `Copy link for <product>` as its accessible name. The region is
+  always in the DOM, visually hidden while idle, so the change is announced rather
+  than inserted.
+
 Where a screen already had its own version (`components/affiliate/*`,
 `components/payouts/ui.tsx`, `components/app-shell/page-header.tsx`), it is now a
 thin wrapper over the `components/ds` component with the same export name and the

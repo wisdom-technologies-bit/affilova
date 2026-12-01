@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { PageHeader } from "@/components/app-shell/page-header"
+import { PageHeader } from "@/components/ds/page-header"
 import { ProductList } from "@/components/catalog/product-list"
 import { listVendorProductsAction } from "@/lib/catalog/actions/vendor"
 import { statusTabFromParam } from "@/lib/catalog/format"
@@ -12,6 +12,10 @@ type SearchParams = Record<string, string | string[] | undefined>
 // The first page is fetched on the server so the list is in the HTML; the
 // "Load more" in ProductList takes over from there with the same cursor the
 // action returned.
+//
+// The header carries the page's one primary action. The count of products is in
+// the list rather than here, because the list is what knows how many are on
+// screen after a page is appended.
 
 export default async function MerchantProductsPage(props?: {
   searchParams?: Promise<SearchParams>
@@ -24,27 +28,28 @@ export default async function MerchantProductsPage(props?: {
 
   return (
     <>
-      <PageHeader title="Products" />
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Everything you sell, from the first draft to the products in the marketplace.
-        </p>
-        <Link
-          href="/products/new"
-          className="inline-flex min-h-[44px] items-center rounded-md bg-brand-600 px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-        >
-          New product
-        </Link>
-      </div>
-
-      <ProductList
-        key={status}
-        status={status}
-        initialItems={result.ok ? result.items : []}
-        initialCursor={result.ok ? result.nextCursor : null}
-        initialError={result.ok ? null : result.error}
+      <PageHeader
+        title="Products"
+        description="Everything you sell, from the first draft to the products in the marketplace."
+        actions={
+          <Link
+            href="/products/new"
+            className="focus-ring inline-flex h-control-md items-center rounded-control bg-brand-600 px-5 text-dense font-medium text-background transition-colors duration-150 hover:bg-brand-700"
+          >
+            New product
+          </Link>
+        }
       />
+
+      <div className="mt-6">
+        <ProductList
+          key={status}
+          status={status}
+          initialItems={result.ok ? result.items : []}
+          initialCursor={result.ok ? result.nextCursor : null}
+          initialError={result.ok ? null : result.error}
+        />
+      </div>
     </>
   )
 }

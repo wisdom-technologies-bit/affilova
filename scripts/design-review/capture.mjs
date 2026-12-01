@@ -25,18 +25,35 @@ import { join } from "node:path"
 const CHROME = process.env.CHROME_PATH ?? "google-chrome"
 const PORT = 9222
 const ROOT = process.cwd()
-const OUT = join(ROOT, "docs/design-review/visual-pass-1")
+const OUT = join(ROOT, "docs/design-review/visual-pass-2")
 
 /** The pages that are captured, and where the renderer wrote them. */
+const AFFILIATE = join(ROOT, "docs/design-review/affiliate/html")
+const SYSTEM = join(ROOT, "docs/design-review/system/html")
+
 const PAGES = [
-  { name: "overview", file: join(ROOT, "docs/design-review/affiliate/html/overview.html") },
-  { name: "overview-empty", file: join(ROOT, "docs/design-review/affiliate/html/overview-empty.html") },
-  { name: "overview-loading", file: join(ROOT, "docs/design-review/affiliate/html/overview-loading.html") },
-  { name: "overview-error", file: join(ROOT, "docs/design-review/affiliate/html/overview-error.html") },
-  { name: "sign-in", file: join(ROOT, "docs/design-review/system/html/sign-in.html") },
-  { name: "sign-up", file: join(ROOT, "docs/design-review/system/html/sign-up.html") },
-  { name: "sign-in-error", file: join(ROOT, "docs/design-review/system/html/sign-in-error.html") },
-  { name: "sign-up-error", file: join(ROOT, "docs/design-review/system/html/sign-up-error.html") },
+  // The affiliate dashboard, with the chart's reading cursor on a day: a static
+  // page cannot be hovered, so the hover state is rendered.
+  { name: "affiliate-overview", file: join(AFFILIATE, "overview.html") },
+  { name: "affiliate-overview-cursor", file: join(AFFILIATE, "overview-cursor.html") },
+  { name: "affiliate-overview-empty", file: join(AFFILIATE, "overview-empty.html") },
+  { name: "affiliate-overview-loading", file: join(AFFILIATE, "overview-loading.html") },
+  { name: "affiliate-overview-error", file: join(AFFILIATE, "overview-error.html") },
+  // The merchant overview: loaded, empty, loading and error.
+  { name: "merchant-overview", file: join(AFFILIATE, "merchant-overview.html") },
+  { name: "merchant-overview-empty", file: join(AFFILIATE, "merchant-overview-empty.html") },
+  { name: "merchant-overview-loading", file: join(AFFILIATE, "merchant-overview-loading.html") },
+  { name: "merchant-overview-error", file: join(AFFILIATE, "merchant-overview-error.html") },
+  // The merchant products list: loaded, empty, loading and error.
+  { name: "merchant-products", file: join(AFFILIATE, "merchant-products.html") },
+  { name: "merchant-products-empty", file: join(AFFILIATE, "merchant-products-empty.html") },
+  { name: "merchant-products-loading", file: join(AFFILIATE, "merchant-products-loading.html") },
+  { name: "merchant-products-error", file: join(AFFILIATE, "merchant-products-error.html") },
+  // The auth pages, whose photograph frame lost its pale edge in this pass.
+  { name: "sign-in", file: join(SYSTEM, "sign-in.html") },
+  { name: "sign-in-error", file: join(SYSTEM, "sign-in-error.html") },
+  { name: "sign-up", file: join(SYSTEM, "sign-up.html") },
+  { name: "sign-up-error", file: join(SYSTEM, "sign-up-error.html") },
 ]
 
 /** The four widths the review looks at, and the height each one is paired with. */

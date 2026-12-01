@@ -212,3 +212,102 @@ export function sharePercent(part: number, total: number): number {
 
   return Math.round((Math.abs(part) / Math.abs(total)) * 100)
 }
+
+// ---------------------------------------------------------------------------
+// The interactive layer's arithmetic.
+//
+// Everything below is still pure, and it exists because the charts in this pass
+// grew a y axis and a crosshair: a labelled axis needs ticks a person can read
+// without doing arithmetic, and a crosshair that snaps needs each day to own an
+// equal slot rather than a point on a line.
+// ---------------------------------------------------------------------------
+
+/** A labelled y axis: its top value and the values a gridline sits on. */
+export interface Axis {
+  /** The value at the top gridline. Never below the largest value. */
+  top: number
+  /** The gridline values, ascending, starting at 0. */
+  ticks: number[]
+}
+
+/**
+ * A y axis of four or five labelled ticks, at round numbers.
+ *
+ * The step is the first of 1, 2, 2.5, 5 or 10 times a power of ten that covers
+ * the range, so a tick is always a number a person reads at a glance (0, 500,
+ * 1,000) rather than one they have to divide. `integer` drops the 2.5 step,
+ * because half a click is not a thing the axis can say.
+ *
+ * A series of zeros has no range to divide, so the axis falls back to 0..1 and
+ * the chart draws a flat line on the baseline rather than an empty box.
+ */
+export function axisTicks(
+  largest: number,
+  options: { target?: number; integer?: boolean } = {},
+): Axis {
+  const target = Math.max(1, options.target ?? 4)
+  const integer = options.integer ?? true
+  const max = largest > 0 ? largest : 1
+  const magnitude = Math.pow(10, Math.floor(Math.log10(max / target)))
+  // The first step that lands four or five labels wins. A step of 3 or 4 is
+  // readable on a count axis, and 2.5 is what keeps a money axis on round naira
+  // instead of jumping from 10,000 to 20,000 and leaving the line low in the box.
+  const steps = integer ? [1, 2, 3, 4, 5, 10] : [1, 2, 2.5, 5, 10]
+  let fallback: { top: number; step: number } | null = null
+
+  for (const candidate of steps) {
+    const step = integer
+      ? Math.max(1, Math.round(candidate * magnitude))
+      : candidate * magnitude
+    const top = Math.ceil(max / step) * step
+    const count = Math.round(top / step) + 1
+
+    if (fallback === null) {
+      fallback = { top, step }
+    }
+
+    if (count >= 3 && count <= 5) {
+      return build(top, step)
+    }
+  }
+
+  return build(fallback?.top ?? max, fallback?.step ?? max)
+}
+
+/** The ticks from zero to the top, in step-sized gaps. */
+function build(top: number, step: number): Axis {
+  const ticks: number[] = []
+
+  for (let value = 0; value <= top + step / 2; value += step) {
+    ticks.push(Number(value.toFixed(6)))
+  }
+
+  return { top, ticks }
+}
+
+/**
+ * A day's place in a 0..100 box, at the centre of its own slot.
+ *
+ * `plot` above puts the first day on the left edge and the last on the right,
+ * which is right for a line and wrong for a crosshair: the middle of day one is
+ * half a slot in, and a marker drawn on the edge of the box cannot be centred on
+ * a pointer that is inside the slot. Bars already work in slots, so this keeps
+ * the two shapes aligned to the same grid.
+ */
+export function slotPlot(
+  values: readonly number[],
+  max: number,
+  width = 100,
+  height = 100,
+): Plotted[] {
+  if (values.length === 0) {
+    return []
+  }
+
+  const slot = width / values.length
+
+  return values.map((value, index) => ({
+    x: index * slot + slot / 2,
+    y: height - (value / max) * height,
+  }))
+}

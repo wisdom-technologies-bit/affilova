@@ -1,9 +1,8 @@
 import { ChartFrame } from "@/components/ds/chart-frame"
+import { InteractiveChart } from "@/components/charts/interactive-chart"
 import { formatCount } from "@/lib/affiliate/definitions"
 import type { DailyPoint } from "@/lib/affiliate/read-types"
 import { formatLagosDate } from "@/lib/catalog/format"
-
-import { axisMaximum, barRects } from "./chart-geometry"
 
 // Orders per day, as bars with rounded tops.
 //
@@ -11,6 +10,9 @@ import { axisMaximum, barRects } from "./chart-geometry"
 // in the dark green, and a flat chip above the plot says the same thing in words:
 // "Most orders: 9 on 19 Nov 2026". The highlight is emphasis, not exaggeration:
 // every bar keeps its true height against the same axis.
+//
+// The plot comes from the shared interactive layer, so this chart has the same
+// labelled axis, crosshair and keyboard reading as every other chart.
 //
 // Empty, loading and loaded all hold the same height, so the page does not jump
 // when the numbers land.
@@ -75,11 +77,7 @@ export function OrdersChart({ points }: { points: readonly DailyPoint[] }) {
 
   const total = points.reduce((sum, point) => sum + point.orders, 0)
   const busiest = points.reduce((best, point) => (point.orders > best.orders ? point : best), points[0])
-  const max = axisMaximum(points.map((point) => point.orders))
-  const bars = barRects(
-    points.map((point) => point.orders),
-    max,
-  )
+  const busiestIndex = points.indexOf(busiest)
 
   return (
     <ChartFrame
@@ -95,47 +93,16 @@ export function OrdersChart({ points }: { points: readonly DailyPoint[] }) {
         </span>
       }
     >
-      <div
-        role="img"
-        aria-label={`Orders per day: ${formatCount(total)} orders in total, at most ${formatCount(
+      <InteractiveChart
+        days={points.map((point) => point.day)}
+        series={[{ name: "Orders", kind: "count", values: points.map((point) => point.orders) }]}
+        variant="bars"
+        heightClass={PLOT_HEIGHT}
+        emphasizeIndex={busiestIndex}
+        label={`Orders per day: ${formatCount(total)} orders in total, at most ${formatCount(
           busiest.orders,
         )} on ${day(busiest.day)}.`}
-        className={`relative ${PLOT_HEIGHT}`}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full overflow-visible"
-        >
-          <line
-            x1={0}
-            x2={100}
-            y1={100}
-            y2={100}
-            className="stroke-border"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-
-          {bars.map((bar, index) => (
-            <rect
-              key={points[index].day}
-              x={bar.x}
-              y={bar.y}
-              width={bar.width}
-              height={Math.max(bar.height, points[index].orders === 0 ? 0 : 1.5)}
-              rx={1.2}
-              className={index === points.indexOf(busiest) ? "fill-brand-600" : "fill-brand-100"}
-            />
-          ))}
-        </svg>
-      </div>
-
-      <div className="mt-2 flex justify-between text-caption text-text-subtle">
-        <span>{day(points[0].day)}</span>
-        <span>{day(points[points.length - 1].day)}</span>
-      </div>
+      />
     </ChartFrame>
   )
 }

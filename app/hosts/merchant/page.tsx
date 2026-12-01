@@ -1,4 +1,5 @@
-import { PageHeader } from "@/components/app-shell/page-header"
+import { PageHeader } from "@/components/ds/page-header"
+import { DateRangePicker } from "@/components/affiliate/date-range-picker"
 import { ErrorNotice } from "@/components/affiliate/status-pill"
 import { MerchantOverviewPanel } from "@/components/merchant/overview-panel"
 import { lagosDayOf } from "@/lib/dates/lagos"
@@ -14,6 +15,10 @@ import type { VendorDailyPoint, VendorOverview, VendorTopProduct } from "@/lib/m
 //
 // The vendor is the signed-in person: the actions take no vendor id, so this page
 // cannot ask for anyone else's numbers.
+//
+// The range control lives in the page header rather than in the panel, because
+// it belongs to the page and not to one of its sections: the same four presets
+// and the same custom range apply to every number below them.
 
 export default async function MerchantOverviewPage({
   searchParams,
@@ -40,11 +45,15 @@ export default async function MerchantOverviewPage({
 
   return (
     <>
-      <PageHeader title="Overview" />
+      <PageHeader
+        title="Overview"
+        description="What your products earned, and what happened inside the range."
+        actions={<DateRangePicker value={range} basePath="/" today={lagosDayOf(now)} />}
+      />
 
       {rangeError === null ? null : <ErrorNotice message={rangeError} />}
 
-      <div className="mt-4">
+      <div className="mt-6">
         <MerchantOverviewPanel
           range={range}
           today={lagosDayOf(now)}

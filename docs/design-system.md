@@ -228,6 +228,41 @@ Every chart in a dashboard is a `ChartFrame` and carries all five of these:
    reader without a hover;
 5. the same height in the loading, loaded and empty states, so nothing shifts.
 
+#### The interactive layer
+
+A chart a person can interrogate is one component, not one per screen:
+`components/charts/interactive-chart.tsx`. The affiliate clicks and orders charts
+and the merchant sales chart all render it, so the y axis, the crosshair, the
+tooltip and the keyboard behave the same on every dashboard.
+
+What it adds to the five rules above:
+
+- **A labelled y axis.** Four or five ticks, in the unit the series is measured
+  in: plain counts, or naira. A money axis is computed in whole naira, so a chart
+  whose tallest day is ₦46,000 labels ₦0 to ₦60,000 rather than the same numbers
+  multiplied by a hundred. The ticks come from `axisTicks` in
+  `components/affiliate/chart-geometry.ts`, which prefers a step that lands four
+  or five labels (1, 2, 3, 4, 5, 10 × a power of ten for counts; 1, 2, 2.5, 5, 10
+  for money). Gridlines sit on the ticks, 1px, `border`.
+- **A crosshair that snaps to the day.** The pointer selects a day slot, not a
+  pixel: one vertical line at the centre of the day, a filled marker on each
+  series at that day's value, and a dark tooltip (`bg-foreground`,
+  `text-background`) with the date and every series value in words and numbers.
+  The tooltip's left edge is a `clamp()`, so it cannot leave the plot: at 390px
+  it is 11rem wide inside a 244px plot and it stays inside.
+- **One tab stop, and the arrow keys.** The plot is a single `role="img"` with
+  `tabIndex={0}` and an `aria-label` that states the totals. Focus lands on the
+  most recent day; `ArrowLeft` and `ArrowRight` move a day, `Home` and `End` jump
+  to the ends, `Escape` clears. The day under the cursor is announced in a polite
+  `aria-live` region outside the plot ("19 Nov 2026. Clicks 236. Unique clicks
+  161."), and an `aria-describedby` sentence says which keys work. The disclosure
+  table stays the complete record.
+- **A tap selects a day.** `pointerdown` sets the cursor, so a touch screen gets
+  the tooltip without a hover, and a touch pointer does not clear it on lift the
+  way a mouse does on leave.
+- **No motion.** The tooltip appears; it does not animate. The chart height is a
+  class (`h-52`, `h-40`), identical in the loading, loaded and empty states.
+
 ### Type
 
 Inter, self-hosted through `next/font`. Sizes in px, line heights in px.
@@ -424,6 +459,39 @@ The approved files, their photographers and their addresses are in
 - `Toolbar` — search, filters and the list action, wrapping on a phone.
 - `ChartFrame` — a title, a legend with a shape per series, and a required text
   alternative with the numbers.
+- `EmptyPanel` — the designed empty state for a screen whose subject has not
+  happened yet: one photograph from `public/images/photography` (`alt=""`, it is
+  decoration), a heading, one sentence, the two or three real next steps that
+  exist today as a numbered list, and one primary action. It sits on
+  `bg-wash-gradient`, so an empty screen still looks like the product rather than
+  like a failure. `components/merchant/overview-panel.tsx` and
+  `components/catalog/product-list.tsx` both use it, with a different photograph
+  each.
+
+### Patterns this pass added
+
+- **The date range popover** (`components/affiliate/date-range-picker.tsx`). The
+  presets stay links, so the common case is one click and works before
+  JavaScript. "Custom range" is a button that opens a real popover:
+  `aria-expanded` and `aria-controls` on the button, `role="dialog"` on the panel,
+  focus moved to the first date field on open and returned to the button on
+  Escape, and a close on Escape, on a pointer press outside, and on the button
+  itself. The panel is in the DOM and `hidden` when closed, so the form is part of
+  the page for a reader and for a screenshot rather than appearing only after
+  script runs. When a custom range is applied the button says the range in words
+  ("14 Nov to 20 Nov") instead of "Custom range". The form is still a GET to the
+  same path with the same `preset`, `from` and `to`, so the URL stays the state.
+
+- **The product card** (`components/catalog/product-card.tsx`). A 16:10 cover
+  (`object-cover`, `rounded-xl`) inside a 16px card, a status chip with an icon
+  and a word on a tint, the title, the price in naira and tabular, and the actions
+  in the footer. The card lifts 2px under a pointer (`hover:-translate-y-0.5`,
+  removed by `motion-reduce`) and its title link is stretched over the whole card
+  with `after:absolute after:inset-0`, so the card is one target while the footer
+  actions stay separately reachable. The grid is three columns at 1280, two at
+  768 and one at 390, where the card turns horizontal with the cover on the left.
+  A product with no cover draws a tinted block with a Phosphor mark, never a
+  broken image.
 
 Where a screen already had its own version (`components/affiliate/*`,
 `components/payouts/ui.tsx`, `components/app-shell/page-header.tsx`), it is now a

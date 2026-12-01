@@ -147,11 +147,42 @@ describe("the auth pages", () => {
     }
   })
 
-  it("draws the composition only where the panel has the height for it", async () => {
+  it("draws the composition at every height from 480px up, not only on a tall screen", async () => {
     const html = await page(() => SignInPage({ searchParams: Promise.resolve({}) }))
 
-    // A height media query, not a width one: 1024x768 must never scroll the panel.
-    expect(html).toContain("[@media(min-height:760px)]:flex")
+    // A height media query, and the floor is 480px: 1366x768 gives a browser
+    // about 625px of viewport, so a 760px floor meant almost nobody saw the
+    // photographs. The panel still never scrolls at any height.
+    expect(html).toContain("[@media(min-height:480px)]:flex")
+    expect(html).not.toContain("min-height:760px")
+  })
+
+  it("lets the frames follow the panel's height instead of a fixed width", async () => {
+    const html = await page(() => SignInPage({ searchParams: Promise.resolve({}) }))
+
+    // The row is the panel's flexible row and a size container, so the frames
+    // are measured against it and shrink with the viewport.
+    expect(html).toContain("flex-1")
+    expect(html).toContain("[container-type:size]")
+    expect(html).toContain("aspect-[2/3]")
+    expect(html).toContain("aspect-[4/5]")
+    expect(html).toContain("max-h-[420px]")
+    expect(html).toContain("max-h-[230px]")
+    // The ceilings are still there, and so is the crop.
+    expect(html).toContain("object-cover")
+    // The old minimum widths would have forced the frames taller than the row.
+    expect(html).not.toContain("min-w-[190px]")
+    expect(html).not.toContain("min-w-[130px]")
+  })
+
+  it("measures the panel's spacing in viewport height, so the copy keeps its room", async () => {
+    const html = await page(() => SignInPage({ searchParams: Promise.resolve({}) }))
+
+    expect(html).toContain("lg:p-[clamp(1.25rem,5vh,3.5rem)]")
+    expect(html).toContain("py-[clamp(0.75rem,2vh,1.5rem)]")
+    // The panel is one screen tall and never scrolls.
+    expect(html).toContain("lg:h-screen")
+    expect(html).toContain("lg:overflow-hidden")
   })
 
   it("keeps the form column at 420px with a 24px rhythm", async () => {

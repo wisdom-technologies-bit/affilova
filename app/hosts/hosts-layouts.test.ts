@@ -532,6 +532,47 @@ describe("the shell navigation lists each app's sections in order", () => {
     expect(activeLabels(html)).toEqual(["Overview"])
   })
 
+  it("marks the section the visitor asked for, on every app and every path", async () => {
+    // The full matrix, because a single case is what let the review harness get
+    // away with marking Overview on the Products page: the harness mocks
+    // usePathname to "/" for every screen, so it never exercised this.
+    for (const app of Object.keys(SHELL_NAVIGATION) as ShellApp[]) {
+      for (const item of SHELL_NAVIGATION[app].items) {
+        const page = PAGES[app][item.path]
+
+        if (page === undefined) {
+          // A section with no page yet (the admin finance screen). Nothing to
+          // render, so nothing to check here.
+          continue
+        }
+
+        // What the server sees: the middleware has rewritten the visible path
+        // into /hosts/<app><path>. The root keeps its trailing slash.
+        vi.mocked(usePathname).mockReturnValue(`/hosts/${app}${item.path}`)
+        expect(
+          activeLabels(await renderThroughLayout(app, page)),
+          `${app} ${item.path} from the internal path`,
+        ).toEqual([item.label])
+
+        // What the browser reports after hydration.
+        vi.mocked(usePathname).mockReturnValue(item.path)
+        expect(
+          activeLabels(await renderThroughLayout(app, page)),
+          `${app} ${item.path} from the visible path`,
+        ).toEqual([item.label])
+      }
+    }
+  })
+
+  it("never marks two sections at once, and never marks a section that is not there", async () => {
+    vi.mocked(usePathname).mockReturnValue("/hosts/merchant/products")
+
+    const html = await renderThroughLayout("merchant", MerchantProductsPage)
+
+    expect(activeLabels(html)).toEqual(["Products"])
+    expect(activeLabels(html)).not.toContain("Overview")
+  })
+
   it("marks a nested section of another app", async () => {
     vi.mocked(usePathname).mockReturnValue("/hosts/affiliate/payout-details")
 

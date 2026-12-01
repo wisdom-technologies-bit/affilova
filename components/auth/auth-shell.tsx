@@ -38,11 +38,29 @@ import { PAYOUT_DAYS_TEXT } from "@/lib/site-config"
 // right corner, and it is anchored to the bottom of the panel: the block takes
 // the space that is left under the facts and puts the photographs at its foot,
 // so the panel reads as a page with a floor rather than a corner with two
-// pictures in it. It is drawn from 760px of viewport height up, which is what a
-// 1024x768 laptop has, and the panel never scrolls at any height. On a phone
-// neither photograph is rendered and neither is requested: they are lazy, and a
-// lazy image inside a display:none box is never fetched. Both are decorative, so
-// both carry alt="".
+// pictures in it.
+//
+// It is drawn on every width from 1024px up, whatever the height, and it fits
+// the height instead of disappearing: the block is the flexible row between the
+// facts and the footer (flex-1, min-h-0), the arch is as tall as that row and its
+// width follows from the file's own 2:3, and the second frame is a percentage of
+// the same row, so both shrink together as the viewport shortens. The row is a
+// size container, which is what lets the overlap and the lift be measured
+// against the row rather than the panel: at 1440x900 the frames are their full
+// 420px and 230px, and at 1366x625 (a laptop with about 625px of viewport) they
+// are smaller but still drawn, with the facts and the footer links untouched.
+//
+// The old rule hid the composition below 760px of viewport height, which is
+// nearly every laptop: 1366x768 gives a browser about 625px of viewport, so
+// almost nobody saw it and the screenshots that showed it were taken at 900px.
+// It is hidden only below 480px of viewport height now, where there is no room
+// for a photograph beside the form.
+//
+// The panel never scrolls at any height (lg:overflow-hidden), the spacing inside
+// it is measured in vh so the copy keeps its room as the viewport shortens, and
+// on a phone neither photograph is rendered and neither is requested: they are
+// lazy, and a lazy image inside a display:none box is never fetched. Both are
+// decorative, so both carry alt="".
 //
 // Every colour is a token: the feature gradient for the panel, background for the
 // page, text-muted for a supporting line. The only transition is the 150ms colour
@@ -70,27 +88,35 @@ const LEGAL_LINK =
 const PANEL_LINK =
   "rounded-sm underline decoration-white/40 underline-offset-4 transition-colors duration-150 hover:decoration-white focus-ring focus-visible:ring-offset-brand-900"
 
-// The composition is only drawn where the panel has the height for it: 760px of
-// viewport, which is what a 1024x768 laptop has. Below that the panel is the
-// facts alone, and it never scrolls.
-const COMPOSITION_VISIBLE = "[@media(min-height:760px)]:flex"
+// The composition is drawn at every height from 480px of viewport up, and only
+// where the panel exists at all (1024px of width). Under 480px the panel has no
+// room for a photograph, so it is the facts alone, and it never scrolls.
+const COMPOSITION_VISIBLE = "[@media(min-height:480px)]:flex"
+
+// The row the photographs sit in, between the facts and the footer links.
+//
+// It is the panel's only flexible row (flex-1 with min-h-0), so its height is
+// whatever is left once the copy and the footer have theirs. It is also a size
+// container, so the frames inside it can be measured against the row's own
+// height (cqh) rather than the viewport: that is what keeps the overlap
+// proportional when the row is short.
+const PHOTO_ROW =
+  "mt-[clamp(1rem,3vh,2rem)] hidden min-h-0 flex-1 items-end [container-type:size]"
 
 // The main frame is an arch: fully rounded top, rounded foot, cropped by
-// object-cover. It is a little over half the panel's width, which is what makes
-// it read as a photograph rather than a thumbnail.
-//
-// It has no border. It had a 1px white/15 edge, and on a dark panel that edge is
-// a pale line running under the photograph: at 1px it reads as a strip of the
-// page showing through a frame that is a pixel too tall, which is exactly what
-// it looked like. The photograph is its own edge against the dark green.
+// object-cover. It fills the row's height and takes its width from the file's
+// own 2:3, so it never needs a minimum width to stay a photograph rather than a
+// thumbnail; 420px is the ceiling it stops growing at on a tall screen.
 const ARCH_FRAME =
-  "relative h-full max-h-[420px] w-[58%] min-w-[190px] shrink-0 overflow-hidden rounded-t-full rounded-b-2xl"
+  "relative h-full max-h-[420px] aspect-[2/3] shrink-0 overflow-hidden rounded-t-full rounded-b-2xl border border-white/15 shadow-overlay"
 
 // The second frame is a rounded rectangle, lifted off the first by a 4px ring in
 // the panel's own colour, which is what makes the overlap read as a cut-out
-// rather than a stack of two pictures.
+// rather than a stack of two pictures. Its height is a share of the row, its
+// width follows the file's 4:5, and it overlaps the arch by 22% of the row's
+// height, which is the 92px overlap the panel had at 420px tall.
 const CUTOUT_FRAME =
-  "relative -ml-[18%] mb-4 h-[62%] max-h-[230px] w-[38%] min-w-[130px] shrink-0 overflow-hidden rounded-2xl ring-4 ring-brand-900 shadow-overlay"
+  "relative -ml-[22cqh] mb-4 h-[62%] max-h-[230px] aspect-[4/5] shrink-0 overflow-hidden rounded-2xl ring-4 ring-brand-900 shadow-overlay"
 
 function PhotoFrames({ photos }: { photos: readonly AuthPhoto[] }) {
   const [main, secondary] = photos
@@ -100,7 +126,7 @@ function PhotoFrames({ photos }: { photos: readonly AuthPhoto[] }) {
   }
 
   return (
-    <div className={`mt-8 hidden min-h-0 flex-1 items-end ${COMPOSITION_VISIBLE}`}>
+    <div className={`${PHOTO_ROW} ${COMPOSITION_VISIBLE}`}>
       <div className={ARCH_FRAME}>
         <img
           src={main.src}
@@ -183,7 +209,7 @@ export function AuthShell({ children, panel }: AuthShellProps) {
       {panel ? (
         <aside
           aria-label="About Affilova"
-          className="hidden lg:sticky lg:top-0 lg:order-1 lg:col-span-5 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:bg-feature-gradient lg:p-10 xl:p-14"
+          className="hidden lg:sticky lg:top-0 lg:order-1 lg:col-span-5 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:bg-feature-gradient lg:p-[clamp(1.25rem,5vh,3.5rem)]"
         >
           <Link
             href="/"
@@ -193,7 +219,7 @@ export function AuthShell({ children, panel }: AuthShellProps) {
             <Logo variant="horizontal" tone="white" className="h-8 w-auto" />
           </Link>
 
-          <div className="flex min-h-0 flex-1 flex-col py-6">
+          <div className="flex min-h-0 flex-1 flex-col py-[clamp(0.75rem,2vh,1.5rem)]">
             <div className="flex flex-col justify-center">
               <p className="max-w-[22ch] text-h1 text-white xl:text-display-sm">{panel.heading}</p>
               <p className="mt-3 max-w-[38ch] text-body text-white/80">{panel.body}</p>

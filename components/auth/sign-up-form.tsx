@@ -55,7 +55,7 @@ export function CheckEmailPanel({
     <div>
       <EnvelopeSimple size="lg" className="text-brand-600" />
 
-      <h1 className="mt-4 text-h1 text-foreground">Check your email</h1>
+      <h1 className="mt-4 text-display-sm text-foreground">Check your email</h1>
 
       <p className="mt-3 text-body text-text-muted">
         We sent a confirmation link to <span className="font-medium text-foreground">{email}</span>.
@@ -167,8 +167,8 @@ export function SignUpForm() {
 
   return (
     <div>
-      <h1 className="text-h1 text-foreground">Create your account</h1>
-      <p className="mt-2 text-body text-text-muted">Enter your details to get started.</p>
+      <h1 className="text-display-sm text-foreground">Create your account</h1>
+      <p className="mt-2 max-w-[42ch] text-body text-text-muted">Enter your details to get started.</p>
 
       {formError !== null ? (
         <div className="mt-6">
@@ -178,7 +178,7 @@ export function SignUpForm() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id="sign-up-first-name"

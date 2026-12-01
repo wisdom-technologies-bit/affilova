@@ -21,7 +21,7 @@ import { InlineAlert } from "./inline-alert"
 //   * numeric columns are right aligned and tabular, so a column of money lines
 //     up on the decimal;
 //   * the header sticks while the body scrolls (56px down, which is the app
-//     shell's topbar) and is opaque, so a row never shows through it;
+//     shell's topbar, 64px) and is opaque, so a row never shows through it;
 //   * sorting and "load more" are links, not buttons. The state lives in the URL,
 //     the page can be shared or bookmarked, and the table works before any
 //     JavaScript loads. That is also why this component has no hooks: it can be
@@ -83,7 +83,7 @@ export interface DataTableProps<Row> {
   sort?: DataTableSort
   /** A link to the next page, drawn under the table. */
   loadMore?: { href: string; label?: string }
-  /** Sticks the header 56px down, under the app shell's topbar. */
+  /** Sticks the header 64px down, under the app shell's topbar. */
   stickyHeader?: boolean
   className?: string
 }
@@ -150,7 +150,7 @@ export function DataTable<Row>({
                     className={cn(
                       "whitespace-nowrap bg-surface-subtle px-3 py-2 text-left font-medium text-text-muted",
                       column.align === "end" ? "text-right" : undefined,
-                      stickyHeader ? "sticky top-14 z-10" : undefined,
+                      stickyHeader ? "sticky top-16 z-10" : undefined,
                     )}
                   >
                     {column.hideHeader ? (

@@ -8,8 +8,10 @@ import { SHELL_NAVIGATION, type ShellApp } from "./navigation"
 import { Sidebar } from "./sidebar"
 import { Topbar } from "./topbar"
 
-// The frame every signed-in app is drawn in: a fixed 256px sidebar from lg up,
-// a drawer below it, a 56px topbar, and the page inside a 1152px column.
+// The frame every signed-in app is drawn in: a fixed 264px sidebar from lg up,
+// a drawer below it, a 64px topbar, and the page inside a 1280px column on a
+// very light grey page. A card on that page is white with a 1px border, so the
+// one strong green is the active section and the one primary action.
 //
 // The role checks for the sections themselves are in the layouts, which run
 // before this renders. The only decision here is which other apps the account
@@ -60,7 +62,7 @@ export function AppShell({
   const nav = SHELL_NAVIGATION[app]
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-surface-subtle text-foreground">
       <a
         href="#main-content"
         className="focus-ring sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-border-control focus:bg-background focus:px-4 focus:py-2 focus:text-dense focus:font-medium focus:text-foreground"
@@ -68,15 +70,15 @@ export function AppShell({
         Skip to content
       </a>
 
-      <Sidebar app={app} label={nav.label} items={nav.items} />
+      <Sidebar app={app} label={nav.label} items={nav.items} apps={switcherApps(app, roles)} />
 
-      <div className="lg:pl-64">
+      <div className="lg:pl-sidebar">
         <Topbar app={app} label={nav.label} items={nav.items} user={user} apps={switcherApps(app, roles)} />
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="container-dashboard py-8 focus-visible:outline-none"
+          className="container-dashboard py-8 focus-visible:outline-none sm:py-10"
         >
           {children}
         </main>

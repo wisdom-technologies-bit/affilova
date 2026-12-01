@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { SignOut } from "@/components/ds/icons"
+import { CaretDown, SignOut } from "@/components/ds/icons"
 
 import { signOutAction } from "@/app/auth/actions"
 import { Badge } from "@/components/ui/badge"
@@ -15,9 +15,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { AccountSummary } from "@/lib/identity/account-summary"
+import { cn } from "@/lib/utils"
 
 // The account menu: who is signed in, with the roles the account holds and
 // their status, and the way out.
+//
+// The trigger is an initials disc (brand-100 behind brand-700 letters) and the
+// name, which is the same mark in the topbar on a phone and at the bottom of the
+// sidebar on a desktop. The disc is drawn from the name or the address, so an
+// account with neither still gets a visible mark rather than a blank circle.
 
 function initials(summary: AccountSummary): string {
   const source = summary.displayName ?? summary.email ?? ""
@@ -32,7 +38,16 @@ function initials(summary: AccountSummary): string {
   return letters === "" ? "?" : letters
 }
 
-export function UserMenu({ user }: { user: AccountSummary }) {
+export function UserMenu({
+  user,
+  className,
+  showCaret = false,
+}: {
+  user: AccountSummary
+  className?: string
+  /** Draws the caret that says "this opens a menu". Set in the topbar. */
+  showCaret?: boolean
+}) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
 
@@ -54,7 +69,10 @@ export function UserMenu({ user }: { user: AccountSummary }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="focus-ring flex min-h-control-md items-center gap-2 rounded-md border border-border-control bg-background px-2 text-left transition-colors duration-150 hover:bg-surface-muted"
+          className={cn(
+            "focus-ring flex min-h-control-md items-center gap-2 rounded-control border border-border bg-background px-2 text-left transition-colors duration-150 hover:bg-surface-muted",
+            className,
+          )}
         >
           <span
             aria-hidden="true"
@@ -65,6 +83,9 @@ export function UserMenu({ user }: { user: AccountSummary }) {
           <span className="hidden max-w-32 truncate text-dense font-medium text-foreground sm:inline">
             {name}
           </span>
+          {showCaret ? (
+            <CaretDown className="h-4 w-4 shrink-0 text-text-subtle" aria-hidden="true" />
+          ) : null}
           <span className="sr-only">Open account menu</span>
         </button>
       </DropdownMenuTrigger>

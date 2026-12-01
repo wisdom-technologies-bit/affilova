@@ -120,7 +120,7 @@ describe("PageHeader", () => {
     expect(markup.match(/<h1/g)).toBeNull()
     expect(markup.match(/<h2/g)).toHaveLength(1)
     // The size is the page-title size whatever the level: only the semantics change.
-    expect(markup).toContain("text-h1")
+    expect(markup).toContain("text-display-sm")
   })
 
   it("keeps a long title from pushing the actions off the row", () => {
@@ -269,7 +269,7 @@ describe("StatusBadge", () => {
     const markup = html(h(StatusBadge, { status: "paid", map: STATUS, label: "Paid on 20 Nov" }))
 
     expect(markup).toContain("Paid on 20 Nov")
-    expect(markup).toContain("text-success")
+    expect(markup).toContain("text-tint-green-fg")
   })
 })
 

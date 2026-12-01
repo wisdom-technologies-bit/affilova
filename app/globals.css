@@ -12,11 +12,17 @@
  * two, so a token cannot drift between the CSS and the palette.
  *
  * Rules the tokens encode:
- *   * green is an accent, never a background wash: brand-500 for graphics,
- *     brand-600 for text and primary actions;
+ *   * green is an accent, never a page background: brand-500 for graphics,
+ *     brand-600 for text and primary actions, and the dark feature gradient for
+ *     the one focal surface on a dashboard;
  *   * a text colour is measured on every surface it can land on, at 4.5:1;
  *   * a control boundary and the focus ring are measured at 3:1;
- *   * there is one shadow, for overlays only. Cards have a 1px border instead.
+ *   * there are three gradients and two shadows, all of them named here, and
+ *     none of them written by hand in a component. A component that needs a
+ *     gradient or a shadow uses the token; components/ds/tokens-only.test.ts
+ *     fails the build on anything else;
+ *   * a card keeps its 1px border even when it has a shadow, so its edge is
+ *     visible in greyscale and on a projector.
  */
 
 @layer base {
@@ -25,7 +31,12 @@
        The family itself is set on <body>, where next/font puts --font-inter:
        a var() reference declared here would resolve against :root, where that
        variable does not exist yet, and would come out empty. */
-    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    /* The fallback inside var() is not decoration. If --font-inter is ever
+       missing (a harness that does not apply next/font's class, a build whose
+       font chunk failed to load), a bare `var(--font-inter), …` is invalid at
+       computed-value time and the whole declaration collapses to the browser
+       default, which is a serif. The fallback keeps the page in a sans family. */
+    --font-sans: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
     /* Neutrals, derived from the ink (#0E0F0D). */
@@ -65,6 +76,31 @@
     --info: 212.78 65.06% 32.55%;
     --info-subtle: 211.3 61.5% 94.4%;
 
+    /* Tints: a foreground on its own quiet surface, for a status chip and for
+       a row that is not the selected one. Each pair is measured at 4.5:1 or
+       better in lib/design/contrast.test.ts, and each is always drawn with a
+       word as well as the colour. `neutral` is the quiet row background. */
+    --tint-green-bg: 142.5 47.06% 93.33%;
+    --tint-green-fg: 144.75 78.43% 20%;
+    --tint-amber-bg: 42.86 89.74% 92.35%;
+    --tint-amber-fg: 37.09 100% 21.57%;
+    --tint-blue-bg: 214.74 65.52% 94.31%;
+    --tint-blue-fg: 212.67 68.71% 28.82%;
+    --tint-violet-bg: 260 60% 95.1%;
+    --tint-violet-fg: 263.08 46.99% 32.55%;
+    --tint-neutral-bg: 120 7.69% 94.9%;
+    --tint-neutral-fg: 120 5.26% 26.08%;
+    --tint-rose-bg: 345.88 80.95% 95.88%;
+    --tint-rose-fg: 345.41 67.27% 32.35%;
+
+    /* The one dark surface inside the product: the feature card on a dashboard.
+       It is brand-900 written out at full precision, so the token is measured
+       against the exact colour it renders (the brand scale rounds its triplet
+       to one decimal and lands one step away, on #083F25). */
+    --feature-surface: 152.73 77.46% 13.92%;
+    --feature-foreground: 0 0% 100%;
+    --feature-foreground-muted: 140 19.15% 81.57%;
+
     /* The shadcn variables every components/ui primitive reads. Mapping them
        here means a primitive inherits the system without being edited. */
     --card: var(--background);
@@ -101,11 +137,51 @@
     --sidebar-border: var(--border);
     --sidebar-ring: var(--brand-500);
 
-    /* Shape, depth and motion. */
+    /* Shape, depth and motion.
+     *
+     * Radii: a card is 16px (rounded-2xl), a button or an input is 10px
+     * (rounded-control), a chip is a pill. Nothing else is allowed on a card.
+     *
+     * Depth: two shadows, and both are tokens. A card gets `--shadow-card`, a
+     * very low-opacity ink under a large blur, and keeps its 1px border. An
+     * overlay gets `--shadow-overlay`. A clickable card lifts 2px on hover and
+     * steps up to `--shadow-card-hover`; the lift is removed under
+     * prefers-reduced-motion, which app/globals.css already does for every
+     * transition.
+     */
     --radius: 8px;
     --shadow-color: 88 4.1% 5.5%;
+    --shadow-card: 0 1px 2px -1px hsl(var(--shadow-color) / 0.06),
+      0 8px 24px -16px hsl(var(--shadow-color) / 0.16);
+    --shadow-card-hover: 0 2px 4px -1px hsl(var(--shadow-color) / 0.08),
+      0 16px 32px -16px hsl(var(--shadow-color) / 0.2);
     --shadow-overlay: 0 12px 32px -12px hsl(var(--shadow-color) / 0.18),
       0 2px 8px -2px hsl(var(--shadow-color) / 0.1);
+
+    /* The three gradients, and the only gradients in the product.
+     *
+     * Each one is a named token written here and in lib/design/tokens.ts, so a
+     * component writes `bg-feature-gradient` and never a `linear-gradient(...)`
+     * of its own. `components/ds/tokens-only.test.ts` fails on a gradient
+     * written anywhere else. The stops are the brand scale itself: no colour is
+     * introduced by a gradient that the palette does not already have.
+     *
+     *   feature  the dark green surface: the feature KPI card, the active
+     *            sidebar pill, the auth panel.
+     *   wash     a soft tint behind a quiet panel, fading into the page.
+     *   chart    the fill under the clicks line, brand-600 at 28 percent
+     *            fading to nothing at the baseline.
+     *
+     * No gradient text, no rainbow, no animated gradient: a gradient is a
+     * surface, and it never moves.
+     */
+    --gradient-feature: linear-gradient(135deg, hsl(var(--brand-900)) 0%, hsl(var(--brand-800)) 100%);
+    --gradient-wash: linear-gradient(180deg, hsl(var(--brand-50)) 0%, hsl(var(--background)) 100%);
+    --gradient-chart-fill: linear-gradient(
+      180deg,
+      hsl(var(--brand-600) / 0.28) 0%,
+      hsl(var(--brand-600) / 0) 100%
+    );
     --motion-duration: 150ms;
     --motion-easing: cubic-bezier(0, 0, 0.2, 1);
   }
@@ -145,6 +221,21 @@
     --info: 212 70% 76%;
     --info-subtle: 212 45% 16%;
 
+    --tint-green-bg: 145 40% 14%;
+    --tint-green-fg: 144 60% 78%;
+    --tint-amber-bg: 38 55% 15%;
+    --tint-amber-fg: 41 90% 78%;
+    --tint-blue-bg: 212 45% 16%;
+    --tint-blue-fg: 212 70% 80%;
+    --tint-violet-bg: 264 30% 18%;
+    --tint-violet-fg: 264 60% 82%;
+    --tint-neutral-bg: 90 4% 16%;
+    --tint-neutral-fg: 100 4% 84%;
+
+    --feature-surface: 152.73 77.46% 13.92%;
+    --feature-foreground: 0 0% 100%;
+    --feature-foreground-muted: 140 19.15% 81.57%;
+
     --card: var(--background);
     --card-foreground: var(--foreground);
     --popover: var(--surface-subtle);
@@ -178,6 +269,10 @@
     --sidebar-ring: var(--brand-500);
 
     --shadow-color: 0 0% 0%;
+    --shadow-card: 0 1px 2px -1px hsl(var(--shadow-color) / 0.5),
+      0 8px 24px -16px hsl(var(--shadow-color) / 0.6);
+    --shadow-card-hover: 0 2px 4px -1px hsl(var(--shadow-color) / 0.55),
+      0 16px 32px -16px hsl(var(--shadow-color) / 0.7);
     --shadow-overlay: 0 12px 32px -12px hsl(var(--shadow-color) / 0.6),
       0 2px 8px -2px hsl(var(--shadow-color) / 0.4);
   }
@@ -194,8 +289,11 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    /* Resolved on <body>, where next/font sets --font-inter, so this is Inter. */
-    font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    /* Resolved on <body>, where next/font sets --font-inter, so this is Inter.
+       The fallback inside var() is load-bearing: without it a missing variable
+       makes the declaration invalid and the page renders in Times. */
+    font-family: var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", sans-serif;
     font-size: 15px;
     line-height: 24px;
     /* Text is set on the optical baseline and never in a colour wash. */

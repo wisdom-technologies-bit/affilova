@@ -22,8 +22,12 @@ import { cn } from "@/lib/utils"
 // Record<Status, StatusDescriptor>, so adding a status to a union without giving
 // it a word and an icon is a type error rather than a grey pill that says
 // nothing.
+//
+// The colour comes from the tint tokens (--tint-<hue>-bg and --tint-<hue>-fg),
+// not from an alpha on a saturated hue, so the surface a chip sits on and the
+// word on it are a measured pair rather than a guess.
 
-export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info"
+export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info" | "violet"
 
 /** What one status looks like: a tone, a word and an icon. */
 export interface StatusDescriptor {
@@ -40,12 +44,20 @@ export interface StatusDescriptor {
 /** Every status a screen can show, mapped to what it looks like. */
 export type StatusMap<Status extends string> = Readonly<Record<Status, StatusDescriptor>>
 
+// Each tone is a tint pair: the pale surface a chip sits on, and the foreground
+// measured on it at 4.5:1 or better (lib/design/contrast.test.ts). The edge is
+// the same foreground at 25%, so the chip has a boundary without a shadow.
+//
+// Danger keeps the semantic danger pair rather than a sixth tint: red is the one
+// colour the product reserves for something that failed, and the pair is
+// measured like every other one.
 const TONE_CLASS: Record<StatusTone, string> = {
-  neutral: "border-border bg-background text-text-muted",
-  success: "border-success/40 bg-success-subtle text-success",
-  warning: "border-warning/40 bg-warning-subtle text-warning",
-  danger: "border-danger/40 bg-danger-subtle text-danger",
-  info: "border-info/40 bg-info-subtle text-info",
+  neutral: "border-tint-neutral-fg/25 bg-tint-neutral-bg text-tint-neutral-fg",
+  success: "border-tint-green-fg/25 bg-tint-green-bg text-tint-green-fg",
+  warning: "border-tint-amber-fg/25 bg-tint-amber-bg text-tint-amber-fg",
+  danger: "border-danger/25 bg-danger-subtle text-danger",
+  info: "border-tint-blue-fg/25 bg-tint-blue-bg text-tint-blue-fg",
+  violet: "border-tint-violet-fg/25 bg-tint-violet-bg text-tint-violet-fg",
 }
 
 /** The descriptor used when a stored status is not in the map. */

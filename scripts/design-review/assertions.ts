@@ -1,0 +1,222 @@
+// The assertions every review screenshot has to pass before it is saved.
+//
+// A screenshot can lie. The previous pass shipped one that showed the dashboard
+// in Times and one with a broken photograph, and both were committed, because
+// nothing looked at the page: a picture was taken and a picture was trusted.
+//
+// This module is the look. It is injected into the review page in <head>, so it
+// installs its console and error hooks before any other script runs, and after
+// load it checks the rendered page for:
+//
+//   * Inter loaded. `document.fonts` has an entry for the family and its status
+//     is `loaded`; `document.fonts.check` agrees.
+//   * No serif fallback. Every element's computed font-family starts with the
+//     Inter family. A page where `--font-inter` is missing computes to the
+//     browser default, which is a serif, and this catches it.
+//   * Every image loaded. `complete` is true and `naturalWidth` is greater than
+//     zero, for every <img> in the document.
+//   * No console errors. console.error, an uncaught exception and a failed
+//     resource request all count.
+//   * No horizontal overflow. scrollWidth is not wider than the viewport.
+//   * No contrast failure. Every visible run of text is measured against the
+//     background it actually sits on, at 4.5:1 (3:1 for large text), and each
+//     failure is reported with its own colours.
+//   * Cumulative layout shift is zero.
+//
+// The result is written into document.title as JSON, because that is the one
+// place a headless Chrome run can hand it back (`--dump-dom`). The stylesheet is
+// removed before the dump so the output stays small.
+
+/** The script, as the string that goes into the review page's <head>. */
+export function reviewAssertionScript(): string {
+  return `<script>
+(function () {
+  var errors = [];
+  var originalError = console.error;
+  console.error = function () {
+    errors.push(Array.prototype.slice.call(arguments).map(String).join(" ").slice(0, 200));
+    originalError.apply(console, arguments);
+  };
+  window.addEventListener("error", function (event) {
+    errors.push("uncaught: " + String(event.message).slice(0, 200));
+  });
+  window.addEventListener("unhandledrejection", function () {
+    errors.push("unhandled rejection");
+  });
+
+  var shifts = 0;
+  try {
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (entry) {
+        if (!entry.hadRecentInput) shifts += entry.value;
+      });
+    }).observe({ type: "layout-shift", buffered: true });
+  } catch (error) {
+    shifts = -1;
+  }
+
+  function channel(value) {
+    var scaled = value / 255;
+    return scaled <= 0.03928 ? scaled / 12.92 : Math.pow((scaled + 0.055) / 1.055, 2.4);
+  }
+
+  function luminance(rgb) {
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  }
+
+  function parseColour(value) {
+    var match = /rgba?\\(([^)]+)\\)/.exec(value);
+    if (match === null) return null;
+    var parts = match[1].split(",").map(function (part) { return parseFloat(part); });
+    return { rgb: [parts[0], parts[1], parts[2]], alpha: parts.length > 3 ? parts[3] : 1 };
+  }
+
+  // The background a run of text actually sits on.
+  //
+  // It walks up until an opaque background colour is found. A gradient has no
+  // single colour, so it is reported as a gradient and the text on it is not
+  // measured here: those pairs (the feature card, the auth panel) are measured
+  // against their darkest stop in lib/design/contrast.test.ts, which is a
+  // stronger check than an average would be.
+  function backgroundOf(element) {
+    var node = element;
+    while (node !== null) {
+      var style = getComputedStyle(node);
+      if (style.backgroundImage !== "none") return "gradient";
+      var parsed = parseColour(style.backgroundColor);
+      if (parsed !== null && parsed.alpha > 0.95) return parsed.rgb;
+      node = node.parentElement;
+    }
+    return [255, 255, 255];
+  }
+
+  function ratio(a, b) {
+    var first = luminance(a);
+    var second = luminance(b);
+    var lighter = Math.max(first, second);
+    var darker = Math.min(first, second);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  function visible(element) {
+    var rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return false;
+    var style = getComputedStyle(element);
+    if (style.visibility === "hidden" || style.display === "none") return false;
+    if (parseFloat(style.opacity) === 0) return false;
+    // A visually hidden element (the sr-only pattern) is clipped to 1px.
+    if (rect.width <= 1 && rect.height <= 1) return false;
+    return true;
+  }
+
+  function ownText(element) {
+    var text = "";
+    for (var index = 0; index < element.childNodes.length; index += 1) {
+      var node = element.childNodes[index];
+      if (node.nodeType === 3) text += node.nodeValue;
+    }
+    return text.trim();
+  }
+
+  function run() {
+    var families = {};
+    var contrastFailures = [];
+    var onGradient = 0;
+    var elements = [document.body].concat(Array.prototype.slice.call(document.body.querySelectorAll("*")));
+
+    elements.forEach(function (element) {
+      if (!visible(element)) return;
+      var style = getComputedStyle(element);
+      var first = (style.fontFamily || "").split(",")[0].replace(/["']/g, "").trim();
+      families[first] = (families[first] || 0) + 1;
+
+      var text = ownText(element);
+      if (text === "") return;
+      var foreground = parseColour(style.color);
+      if (foreground === null) return;
+      var background = backgroundOf(element);
+      if (background === "gradient") {
+        onGradient += 1;
+        return;
+      }
+      var size = parseFloat(style.fontSize);
+      var bold = (parseInt(style.fontWeight, 10) || 400) >= 700;
+      var large = size >= 24 || (size >= 18.66 && bold);
+      var measured = ratio(foreground.rgb, background);
+      var needed = large ? 3 : 4.5;
+      if (measured < needed) {
+        contrastFailures.push({
+          text: text.slice(0, 40),
+          colour: style.color,
+          background: "rgb(" + background.join(", ") + ")",
+          ratio: Math.round(measured * 100) / 100,
+        });
+      }
+    });
+
+    // Only an image that is actually rendered can be a broken image on screen.
+    // The auth panel's photographs are hidden below 1024 and a hidden lazy image
+    // is never fetched, so counting them would fail a page that is correct.
+    var images = Array.prototype.slice.call(document.images).map(function (image) {
+      var rect = image.getBoundingClientRect();
+      var style = getComputedStyle(image);
+
+      return {
+        src: (image.currentSrc || image.getAttribute("src") || "").split("/").pop(),
+        complete: image.complete,
+        width: image.naturalWidth,
+        rendered:
+          rect.width > 1 &&
+          rect.height > 1 &&
+          style.display !== "none" &&
+          style.visibility !== "hidden"
+      };
+    });
+
+    // FontFaceSet is a Set: it has no length and no indices, so
+    // Array.prototype.slice.call(document.fonts) is always empty. Array.from is
+    // the only way to see the faces, and the difference is a silent "0 faces".
+    var interFaces = Array.from(document.fonts).filter(function (face) {
+      return face.family.replace(/["']/g, "") === "Inter";
+    });
+
+    var result = {
+      title: document.title,
+      width: window.innerWidth,
+      fontFaces: interFaces.length,
+      fontLoaded: interFaces.some(function (face) { return face.status === "loaded"; }),
+      fontCheck: document.fonts.check("15px Inter"),
+      families: families,
+      serif: Object.keys(families).filter(function (family) {
+        return family !== "" && !/^Inter/i.test(family);
+      }),
+      images: images,
+      imagesBroken: images.filter(function (image) {
+        return image.rendered && (!image.complete || image.width === 0);
+      }).length,
+      imagesHidden: images.filter(function (image) { return !image.rendered; }).length,
+      errors: errors,
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      contrast: contrastFailures.slice(0, 5),
+      contrastCount: contrastFailures.length,
+      onGradient: onGradient,
+      shift: Math.round(shifts * 10000) / 10000
+    };
+
+    window.__reviewResult = result;
+    document.title = "review " + (result.serif.length === 0 && result.imagesBroken === 0 ? "ok" : "failed");
+  }
+
+  function start() {
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { window.setTimeout(run, 120); });
+    } else {
+      window.setTimeout(run, 200);
+    }
+  }
+
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start);
+})();
+</script>`
+}

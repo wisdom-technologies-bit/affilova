@@ -95,8 +95,8 @@ export function SignInForm({ next, error }: SignInFormProps) {
 
   return (
     <div>
-      <h1 className="text-h1 text-foreground">Sign in</h1>
-      <p className="mt-2 text-body text-text-muted">Use your email address and password.</p>
+      <h1 className="text-display-sm text-foreground">Sign in</h1>
+      <p className="mt-2 max-w-[42ch] text-body text-text-muted">Use your email address and password.</p>
 
       {alert ? (
         <div className="mt-6">
@@ -106,7 +106,7 @@ export function SignInForm({ next, error }: SignInFormProps) {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-6">
         <TextField
           id="sign-in-email"
           name="email"

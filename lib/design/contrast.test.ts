@@ -21,6 +21,10 @@ import {
   CHART_PALETTE,
   COLOUR_TOKENS,
   CONTRAST_PAIRS,
+  GRADIENTS,
+  gradientCss,
+  RADII,
+  SHADOWS,
   TOKENS,
   TYPE_SCALE,
 } from "./tokens"
@@ -281,5 +285,93 @@ describe("the type scale", () => {
     for (const entry of TYPE_SCALE) {
       expect(entry.lineHeight / entry.size, entry.className).toBeGreaterThanOrEqual(1.08)
     }
+  })
+})
+
+describe("the gradients", () => {
+  it("are the gradients in app/globals.css, stop for stop", () => {
+    const mismatched = GRADIENTS.filter((gradient) => {
+      const css = ROOT.get(gradient.cssVar)
+
+      if (css === undefined) {
+        return true
+      }
+
+      // Whitespace carries no meaning in a gradient, so it is compared away:
+      // the stops, their order and their alpha are what have to match.
+      const squash = (value: string): string => value.replace(/\s+/g, "")
+
+      return squash(css) !== squash(gradientCss(gradient))
+    }).map((gradient) => `${gradient.cssVar}: ${ROOT.get(gradient.cssVar) ?? "missing"}`)
+
+    expect(mismatched).toEqual([])
+  })
+
+  it("are painted only in colours the palette already has", () => {
+    const known = new Set(COLOUR_TOKENS.map((token) => token.cssVar))
+
+    const unknown = GRADIENTS.flatMap((gradient) =>
+      gradient.stops
+        .filter((stop) => !known.has(stop.colour.cssVar))
+        .map((stop) => `${gradient.cssVar} uses ${stop.colour.cssVar}`),
+    )
+
+    expect(unknown).toEqual([])
+  })
+
+  it("are three, linear, and two stops at most", () => {
+    expect(GRADIENTS.map((gradient) => gradient.className)).toEqual([
+      "bg-feature-gradient",
+      "bg-wash-gradient",
+      "bg-chart-fill-gradient",
+    ])
+
+    for (const gradient of GRADIENTS) {
+      expect(gradient.kind, gradient.cssVar).toBe("linear-gradient")
+      expect(gradient.stops.length, gradient.cssVar).toBeLessThanOrEqual(2)
+      expect(gradient.stops.length, gradient.cssVar).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it("are exposed as Tailwind utilities, so a component names one and never a gradient", () => {
+    const config = readFileSync(join(process.cwd(), "tailwind.config.ts"), "utf8")
+
+    for (const gradient of GRADIENTS) {
+      expect(config, gradient.className).toContain(`'${gradient.className.replace(/^bg-/, "")}'`)
+    }
+  })
+})
+
+describe("the shadows and the radii", () => {
+  it("are the shadows in app/globals.css", () => {
+    for (const shadow of SHADOWS) {
+      expect(ROOT.get(shadow.cssVar), shadow.cssVar).toBeDefined()
+    }
+  })
+
+  it("are exposed as Tailwind utilities", () => {
+    const config = readFileSync(join(process.cwd(), "tailwind.config.ts"), "utf8")
+
+    for (const shadow of SHADOWS) {
+      const utility = shadow.className.replace(/^shadow-/, "")
+
+      // The key may be written bare or quoted, so both are accepted.
+      const written = new RegExp(`['"]?${utility}['"]?\\s*:\\s*['"]var\\(${shadow.cssVar}\\)['"]`)
+
+      expect(config, shadow.className).toMatch(written)
+    }
+  })
+
+  it("give a card 16px, a control 10px and a chip a full pill", () => {
+    const config = readFileSync(join(process.cwd(), "tailwind.config.ts"), "utf8")
+    const radius = (name: string): number | undefined =>
+      RADII.find((entry) => entry.token === name)?.px
+
+    expect(radius("2xl")).toBe(16)
+    expect(radius("control")).toBe(10)
+    expect(radius("full")).toBe(9999)
+
+    expect(config).toContain("'2xl': '16px'")
+    expect(config).toContain("control: '10px'")
   })
 })

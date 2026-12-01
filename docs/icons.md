@@ -185,3 +185,46 @@ cause that, and neither is a wildcard import:
 
 If that 36 KB ever has to go, the lever is the number of icons in the approved
 set, not the import style.
+
+### Measured again, on the visual pass
+
+The numbers above are from the front-door pass. Re-measured on
+`feat/visual-pass-1`, with the same method (the route's own entry chunks from
+`.next/server/app/**/page_client-reference-manifest.js`, summed and gzipped):
+
+| Route | before the visual pass | after | change |
+| --- | --- | --- | --- |
+| `/sign-in` | 317.2 KB raw / 83.2 KB gzip | 319.6 KB raw / 84.0 KB gzip | +2.4 KB raw / +0.8 KB gzip |
+| `/sign-up` | 318.7 KB raw / 83.5 KB gzip | 321.1 KB raw / 84.3 KB gzip | +2.4 KB raw / +0.8 KB gzip |
+| overview (affiliate host) | 419.1 KB raw / 116.0 KB gzip | 422.3 KB raw / 117.0 KB gzip | +3.2 KB raw / +1.0 KB gzip |
+
+That is the whole cost of the new shell and the dashboard: the charts, the KPI
+cards, the balance ring and the date range control are server components, so they
+add markup and no client JavaScript. What did grow is the topbar, the sidebar and
+the account menu, which are client components.
+
+Three things about the Phosphor weight, checked rather than assumed:
+
+1. **`optimizePackageImports` does not cover it, and would not help.**
+   `next.config.mjs` has no `experimental.optimizePackageImports` entry. The
+   transform rewrites imports of a package's *root* barrel into per-module
+   imports; `components/ds/icons.ts` already imports
+   `@phosphor-icons/react/dist/ssr/House` style deep paths, so there is nothing
+   left for it to rewrite. Adding the entry would be a no-op with a maintenance
+   cost.
+2. **Every icon really does ship six weights.** One defs module,
+   `@phosphor-icons/react/dist/defs/House.es.js`, is 2,662 bytes and contains
+   `thin`, `light`, `regular`, `bold`, `fill` and `duotone` path data. The weight
+   is a prop, so all six travel together and the three unused weights cannot be
+   dropped from the package's own module.
+3. **The shared chunk is the whole set.** The build emits one chunk carrying icon
+   path data: 193.8 KB raw, 44.5 KB gzip, holding all 75 approved icons. Every
+   route that renders a client component with an icon in it loads that chunk
+   whole.
+
+So the per-page rise is the compressed share of a shared chunk of six-weight
+icons, and it is paid once per visit rather than once per icon. The safe fix is
+not in the import style: it is the size of the approved set. Cutting 75 icons to
+the ~20 that client components actually use would take the chunk from about 44.5
+KB to about 12 KB gzip, and that is a decision about the interface, not about the
+bundler, so it belongs to a pass that is allowed to change what is on the screen.

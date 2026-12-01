@@ -124,6 +124,43 @@ describe("the auth pages", () => {
     }
   })
 
+  it("draws the two photographs in the desktop panel, decoratively and lazily", async () => {
+    for (const html of [
+      await page(() => SignInPage({ searchParams: Promise.resolve({}) })),
+      await page(() => SignUpPage()),
+    ]) {
+      const photos = [...html.matchAll(/<img\b[^>]*\/images\/photography\/[^>]*>/g)].map((m) => m[0])
+
+      expect(photos).toHaveLength(2)
+      expect(photos[0]).toContain('src="/images/photography/auth-main.jpg"')
+      expect(photos[1]).toContain('src="/images/photography/auth-secondary.jpg"')
+
+      for (const photo of photos) {
+        // Decorative: no name, no role, nothing for a screen reader to read out.
+        expect(photo).toContain('alt=""')
+        expect(photo).toContain('loading="lazy"')
+      }
+
+      // The arch frame and the cut-out frame, and no overlay on either.
+      expect(html).toContain("rounded-t-full")
+      expect(html).toContain("ring-4 ring-brand-900")
+    }
+  })
+
+  it("draws the composition only where the panel has the height for it", async () => {
+    const html = await page(() => SignInPage({ searchParams: Promise.resolve({}) }))
+
+    // A height media query, not a width one: 1024x768 must never scroll the panel.
+    expect(html).toContain("[@media(min-height:760px)]:flex")
+  })
+
+  it("keeps the form column at 420px with a 24px rhythm", async () => {
+    const html = await page(() => SignInPage({ searchParams: Promise.resolve({}) }))
+
+    expect(html).toContain("max-w-[420px]")
+    expect(html).toContain("space-y-6")
+  })
+
   it("reserves the height of the verification widget so the form cannot jump", async () => {
     const html = render(createElement(SignInForm))
 

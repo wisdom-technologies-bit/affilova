@@ -60,6 +60,7 @@ export function ProductList({
   initialCursor,
   initialError = null,
   loading = false,
+  covers = {},
 }: {
   status: StatusTab
   initialItems: readonly ProductSummary[]
@@ -67,6 +68,14 @@ export function ProductList({
   initialError?: string | null
   /** Draws the grid's own skeleton, for a screen that is waiting on the first page. */
   loading?: boolean
+  /**
+   * Cover images by product id, for the review pages only.
+   *
+   * The read returns no cover URL, so the product always draws the designed
+   * block; the review fixtures pass a photograph for some products so a
+   * screenshot shows both states. No query and no field was added for it.
+   */
+  covers?: Readonly<Record<string, string>>
 }) {
   const [items, setItems] = useState<ProductSummary[]>([...initialItems])
   const [cursor, setCursor] = useState<string | null>(initialCursor)
@@ -194,7 +203,7 @@ export function ProductList({
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id} product={product} cover={covers[product.id]} />
           ))}
         </ul>
       )}

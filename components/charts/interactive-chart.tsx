@@ -1,16 +1,10 @@
 "use client"
 
 import { useId, useState } from "react"
-import type { KeyboardEvent, PointerEvent } from "react"
+import type { CSSProperties, KeyboardEvent, PointerEvent } from "react"
 
-import {
-  areaPath,
-  axisTicks,
-  barRects,
-  slotPlot,
-  smoothPath,
-  type BarRect,
-} from "@/components/affiliate/chart-geometry"
+import { axisTicks, slotPlot, type Axis } from "@/components/affiliate/chart-geometry"
+import { monotonePath } from "@/components/charts/derive"
 import { formatCount } from "@/lib/affiliate/definitions"
 import { formatLagosDate } from "@/lib/catalog/format"
 import { formatNaira } from "@/lib/catalog/money"
@@ -21,15 +15,17 @@ import { indexAtPointer, isChartKey, moveCursor, tooltipLeft } from "./chart-cur
 
 // The plot every chart in the product draws through.
 //
-// There is one of these, not three. The affiliate clicks chart, the affiliate
-// orders chart and the merchant sales chart differ in what they plot and in
-// whether they draw a line or a bar; everything else about them (the labelled
-// y axis, the gridlines, the crosshair, the tooltip, the keyboard cursor, the
-// live region) is the same thing and lives here, so a fix lands in all of them
-// or in none.
+// There is one of these, not six. The affiliate clicks chart, the affiliate
+// orders chart, the merchant sales chart and the merchant orders chart differ in
+// what they plot and in whether they draw a line or a bar; everything else about
+// them (the labelled y axis, the gridlines, the crosshair, the tooltip, the
+// keyboard cursor, the live region) is the same thing and lives here, so a fix
+// lands in all of them or in none.
 //
 // What the layer guarantees:
 //   * four or five labelled ticks, in the chart's own unit (a count, or naira);
+//   * a monotone curve, so the line never rises above a day's real value
+//     between two days (see monotonePath);
 //   * a crosshair that snaps to the nearest day, with a filled marker on every
 //     series at that day and one dark tooltip naming each series and its value;
 //   * the tooltip is clamped inside the plot, so it cannot hang off a 390px
@@ -39,7 +35,9 @@ import { indexAtPointer, isChartKey, moveCursor, tooltipLeft } from "./chart-cur
 //     live region;
 //   * a tap selects a day and the reading stays, because a finger that lifts is
 //     not a pointer that left;
-//   * no animation at all, so there is nothing to reduce.
+//   * motion only when the person allows it: the line draws itself in 700ms and
+//     the bars rise in a 30ms stagger, and under prefers-reduced-motion the CSS
+//     that does that is not in the stylesheet at all.
 //
 // The height is a prop and never a measurement: the caller passes the same class
 // in the loaded, loading and empty states, which is what keeps the layout still
@@ -71,6 +69,11 @@ export interface InteractiveChartProps {
   initialIndex?: number | null
   /** The bar drawn in the accent: the busiest day, on a bar chart. */
   emphasizeIndex?: number
+  /**
+   * What the emphasised bar is worth, in words, for the small label above it:
+   * "9 orders". Written by the caller, which knows the unit.
+   */
+  peakText?: string
 }
 
 const HINT = "Use the left and right arrow keys to read each day. Home and end jump to the ends. Escape clears the reading."
@@ -90,6 +93,35 @@ function day(value: string): string {
   return formatLagosDate(`${value}T12:00:00Z`)
 }
 
+/** One bar, in the plot's percentages, ready to be an HTML block. */
+interface BarBlock {
+  left: number
+  width: number
+  height: number
+}
+
+/**
+ * Bars across the plot, each the centre of its own day slot.
+ *
+ * The geometry is the same slot grid the crosshair uses, so a bar and its
+ * marker sit in the same place. The gap is a third of the slot, which is what
+ * leaves room for a rounded top without the bars reading as one block.
+ */
+function barBlocks(values: readonly number[], axis: Axis): BarBlock[] {
+  if (values.length === 0) {
+    return []
+  }
+
+  const slot = 100 / values.length
+  const width = slot * 0.62
+
+  return values.map((value, index) => ({
+    left: index * slot + (slot - width) / 2,
+    width,
+    height: Math.max(0, Math.min(100, (value / axis.top) * 100)),
+  }))
+}
+
 export function InteractiveChart({
   days,
   series,
@@ -99,10 +131,12 @@ export function InteractiveChart({
   label,
   initialIndex = null,
   emphasizeIndex,
+  peakText,
 }: InteractiveChartProps) {
   const [active, setActive] = useState<number | null>(initialIndex)
   const hintId = useId()
   const gradientId = `chart-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
+  const hatchId = `chart-hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
 
   if (days.length === 0 || series.length === 0) {
     return null
@@ -121,8 +155,7 @@ export function InteractiveChart({
   )
   const axis = axisTicks(largest, { integer: kind === "count" })
   const plots = plotted.map((values) => slotPlot(values, axis.top))
-  const bars: BarRect[] =
-    variant === "bars" && plotted[0] !== undefined ? barRects(plotted[0], axis.top) : []
+  const bars = variant === "bars" && plotted[0] !== undefined ? barBlocks(plotted[0], axis) : []
 
   const rows = [...series, ...detail]
   const current = active === null ? null : Math.min(Math.max(active, 0), count - 1)
@@ -155,6 +188,8 @@ export function InteractiveChart({
 
     setActive(indexAtPointer(event.clientX, box, count))
   }
+
+  const last = plots[0]?.[count - 1]
 
   return (
     <div className="relative">
@@ -200,7 +235,7 @@ export function InteractiveChart({
             className="absolute inset-0 h-full w-full overflow-visible"
           >
             <defs>
-              {/* Built from the token, never written by hand. */}
+              {/* Built from the tokens, never written by hand. */}
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 {GRADIENT.chartFill.stops.map((stop, index) => (
                   <stop
@@ -210,6 +245,26 @@ export function InteractiveChart({
                   />
                 ))}
               </linearGradient>
+
+              {/* The peak bar's hatch: an SVG pattern, not a gradient, drawn in
+                  two measured brand steps. It marks one bar and changes no
+                  value: the bar keeps its true height. */}
+              <pattern
+                id={hatchId}
+                width="6"
+                height="6"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <line
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="6"
+                  stroke="hsl(var(--brand-500))"
+                  strokeWidth="2"
+                />
+              </pattern>
             </defs>
 
             {axis.ticks
@@ -223,50 +278,50 @@ export function InteractiveChart({
                   y2={100 - (tick / axis.top) * 100}
                   className="stroke-border"
                   strokeWidth={1}
+                  strokeDasharray="2 3"
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
 
-            {variant === "bars" ? (
+            <line
+              x1={0}
+              x2={100}
+              y1={100}
+              y2={100}
+              className="stroke-border-strong"
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+
+            {variant === "bars" ? null : (
               <>
-                <line
-                  x1={0}
-                  x2={100}
-                  y1={100}
-                  y2={100}
-                  className="stroke-border"
-                  strokeWidth={1}
-                  vectorEffect="non-scaling-stroke"
+                <path
+                  d={`${monotonePath(plots[0])} L${(plots[0][count - 1]?.x ?? 100).toFixed(2)} 100 L${(plots[0][0]?.x ?? 0).toFixed(2)} 100 Z`}
+                  fill={`url(#${gradientId})`}
+                  stroke="none"
+                  className="chart-fade-in"
                 />
-                {bars.map((bar, index) => (
-                  <rect
-                    key={days[index]}
-                    x={bar.x}
-                    y={bar.y}
-                    width={bar.width}
-                    height={Math.max(bar.height, (series[0].values[index] ?? 0) === 0 ? 0 : 1.5)}
-                    rx={1.2}
-                    className={index === emphasizeIndex ? "fill-brand-600" : "fill-brand-100"}
-                  />
-                ))}
-              </>
-            ) : (
-              <>
-                <path d={areaPath(plots[0])} fill={`url(#${gradientId})`} stroke="none" />
+
                 {series.map((entry, index) => {
                   const palette = CHART_PALETTE[index % CHART_PALETTE.length]
+                  const solid = palette.dash === "none"
 
                   return (
                     <path
                       key={entry.name}
-                      d={smoothPath(plots[index])}
+                      d={monotonePath(plots[index])}
                       fill="none"
                       stroke={palette.hex}
-                      strokeWidth={2}
-                      strokeDasharray={palette.dash === "none" ? undefined : palette.dash}
+                      strokeWidth={solid ? 2.5 : 2}
+                      strokeDasharray={solid ? undefined : palette.dash}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
+                      // The solid primary line draws itself; a dashed series
+                      // fades, because its dashes are its identity and a dash
+                      // offset animation would break them.
+                      pathLength={solid ? 1 : undefined}
+                      className={solid ? "chart-draw" : "chart-fade-in"}
                     />
                   )
                 })}
@@ -274,11 +329,84 @@ export function InteractiveChart({
             )}
           </svg>
 
+          {variant === "bars" ? (
+            <div aria-hidden="true" className="absolute inset-0">
+              {bars.map((bar, index) => {
+                const emphasized = index === emphasizeIndex
+
+                return (
+                  <span
+                    key={days[index]}
+                    className={cn(
+                      "bar-grow absolute bottom-0 rounded-t-[3px]",
+                      // The peak bar is the dark brand colour under a hatch; the
+                      // rest carry the bar gradient token. Neither changes a
+                      // height: the accent is emphasis, not exaggeration.
+                      emphasized ? "bg-brand-800" : "bg-bar-gradient",
+                    )}
+                    style={
+                      {
+                        left: `${bar.left}%`,
+                        width: `${bar.width}%`,
+                        height: `${bar.height}%`,
+                        "--bar-index": index,
+                      } as CSSProperties
+                    }
+                  >
+                    {emphasized ? (
+                      <svg
+                        className="absolute inset-0 h-full w-full rounded-t-[3px]"
+                        preserveAspectRatio="none"
+                      >
+                        <rect width="100%" height="100%" fill={`url(#${hatchId})`} />
+                      </svg>
+                    ) : null}
+                  </span>
+                )
+              })}
+
+              {peakText === undefined || emphasizeIndex === undefined || bars[emphasizeIndex] === undefined
+                ? null
+                : (() => {
+                    const peak = bars[emphasizeIndex]
+                    const middle = peak.left + peak.width / 2
+
+                    return (
+                      <span
+                        className="pointer-events-none absolute whitespace-nowrap rounded-full bg-brand-800 px-1.5 py-0.5 text-caption font-medium text-white"
+                        style={{
+                          left: `clamp(34px, ${middle}%, calc(100% - 34px))`,
+                          // Above the bar, and never above the top of the plot.
+                          bottom: `min(${peak.height}%, calc(100% - 22px))`,
+                          transform: "translate(-50%, -6px)",
+                        }}
+                      >
+                        {peakText}
+                      </span>
+                    )
+                  })()}
+            </div>
+          ) : null}
+
+          {variant === "area" && last === undefined ? null : variant === "area" && last !== undefined ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${last.x}%`, top: `${last.y}%` }}
+            >
+              {/* A soft ring around the last day. It breathes only when the
+                  person allows motion; the class does nothing otherwise. */}
+              <span className="marker-pulse absolute inset-0 rounded-full bg-brand-500/40" />
+              <span className="absolute inset-0 rounded-full bg-brand-600 ring-2 ring-background" />
+            </span>
+          ) : null}
+
           {current === null ? null : (
             <>
+              {/* The crosshair: dashed, so it never reads as a gridline. */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 w-px bg-border-strong"
+                className="pointer-events-none absolute inset-y-0 w-0 border-l border-dashed border-border-strong"
                 style={{ left: `${center}%` }}
               />
 
@@ -316,6 +444,7 @@ export function InteractiveChart({
                     </div>
                   ))}
                 </dl>
+                <span className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-foreground" />
               </div>
             </>
           )}

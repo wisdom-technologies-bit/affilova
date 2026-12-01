@@ -319,11 +319,12 @@ describe("the gradients", () => {
     expect(unknown).toEqual([])
   })
 
-  it("are three, linear, and two stops at most", () => {
+  it("are four, linear, and two stops at most", () => {
     expect(GRADIENTS.map((gradient) => gradient.className)).toEqual([
       "bg-feature-gradient",
       "bg-wash-gradient",
       "bg-chart-fill-gradient",
+      "bg-bar-gradient",
     ])
 
     for (const gradient of GRADIENTS) {

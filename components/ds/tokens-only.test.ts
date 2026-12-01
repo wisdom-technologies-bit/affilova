@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest"
 //      design system rots: one file keeps a #E3E6E3 after the token moves, and
 //      nobody notices until a screenshot looks wrong.
 //   2. A gradient is allowed, and only through a named token. `bg-feature-gradient`,
-//      `bg-wash-gradient` and `bg-chart-fill-gradient` are the three, and the
+//      `bg-wash-gradient`, `bg-chart-fill-gradient` and `bg-bar-gradient` are the
+//      four, and the
 //      gradient itself is written in app/globals.css and lib/design/tokens.ts.
 //      A `linear-gradient(...)` in a component, or a `bg-gradient-to-*` built
 //      from Tailwind's palette, is what this fails on. No gradient text fill,
@@ -151,7 +152,12 @@ const GRADIENT =
   /\b(?:linear-gradient|radial-gradient|conic-gradient|repeating-linear-gradient|repeating-radial-gradient)\b|\bbg-gradient-to-\w+|\bbg-linear-to-\w+|\bbg-radial\b|\bbg-conic\b/g
 
 // The three gradients the system has, by the class a component writes.
-const GRADIENT_TOKENS = ["bg-feature-gradient", "bg-wash-gradient", "bg-chart-fill-gradient"] as const
+const GRADIENT_TOKENS = [
+  "bg-feature-gradient",
+  "bg-wash-gradient",
+  "bg-chart-fill-gradient",
+  "bg-bar-gradient",
+] as const
 
 // Every `bg-*-gradient` class used anywhere in the source, so a fourth gradient
 // cannot be invented by naming it well.
@@ -190,11 +196,11 @@ describe("the source uses tokens, not colours", () => {
   it("has no gradient outside the token files", () => {
     expect(
       findInFiles(GRADIENT),
-      "A gradient is allowed only as a token: bg-feature-gradient, bg-wash-gradient or bg-chart-fill-gradient.",
+      "A gradient is allowed only as a token: bg-feature-gradient, bg-wash-gradient, bg-chart-fill-gradient or bg-bar-gradient.",
     ).toEqual([])
   })
 
-  it("uses only the three named gradient tokens", () => {
+  it("uses only the four named gradient tokens", () => {
     const used = new Set<string>()
 
     for (const path of FILES) {

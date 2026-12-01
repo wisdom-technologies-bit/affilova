@@ -1,5 +1,6 @@
 import { ChartFrame } from "@/components/ds/chart-frame"
 import { InteractiveChart } from "@/components/charts/interactive-chart"
+import { countWithNoun } from "@/components/charts/derive"
 import { formatCount } from "@/lib/affiliate/definitions"
 import { formatLagosDate } from "@/lib/catalog/format"
 import type { VendorDailyPoint } from "@/lib/merchant/types"
@@ -97,6 +98,7 @@ export function VendorOrdersChart({ points }: { points: readonly VendorDailyPoin
         variant="bars"
         heightClass={PLOT_HEIGHT}
         emphasizeIndex={points.indexOf(busiest)}
+        peakText={countWithNoun(busiest.orders, "order")}
         label={`${title}: ${formatCount(total)} orders over ${points.length} ${
           points.length === 1 ? "day" : "days"
         }, at most ${formatCount(busiest.orders)} on ${day(busiest.day)}.`}

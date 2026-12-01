@@ -23,6 +23,11 @@ export const VENDOR_METRICS = {
     definition: "What is left for you after the platform fee, the affiliate commission and VAT.",
     how: "Gross sales minus the platform fee, minus any affiliate commission, minus the VAT carved out of the platform fee.",
   },
+  platformFee: {
+    label: "Platform fee",
+    definition: "The platform's fee on the items you sold in the selected days.",
+    how: "A share of the price of your items. The VAT inside that fee is carved out of it, so this is the whole amount the platform keeps.",
+  },
   refunds: {
     label: "Refunds",
     definition: "Refunded orders in the selected days, and what share of your sales they are.",
@@ -50,7 +55,9 @@ export const VENDOR_METRIC_LIST: readonly MetricDefinition[] = [
   VENDOR_METRICS.orders,
   VENDOR_METRICS.gross,
   VENDOR_METRICS.net,
+  VENDOR_METRICS.platformFee,
   VENDOR_METRICS.refunds,
+  VENDOR_METRICS.affiliateShare,
   VENDOR_METRICS.pending,
   VENDOR_METRICS.available,
 ]

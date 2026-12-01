@@ -137,6 +137,7 @@ export function OverviewPanel({
   series,
   error = null,
   loading = false,
+  chartCursor = null,
 }: {
   range: LagosRange
   /** The Lagos day the page was rendered, kept for callers that still pass it. */
@@ -145,6 +146,8 @@ export function OverviewPanel({
   series: readonly DailyPoint[]
   error?: string | null
   loading?: boolean
+  /** The day the clicks chart opens on. Only the review pages pass this. */
+  chartCursor?: number | null
 }) {
   const columns: readonly Column<DailyPoint>[] = [
     { key: "day", header: "Day", render: (point) => formatLagosDate(`${point.day}T12:00:00Z`) },
@@ -248,7 +251,11 @@ export function OverviewPanel({
             <>
               <div className="grid gap-4 lg:grid-cols-3">
                 <div className="min-w-0 lg:col-span-2">
-                  <ClicksChart points={series} rangeLabel={rangeLabel} />
+                  <ClicksChart
+                    points={series}
+                    rangeLabel={rangeLabel}
+                    activeIndex={chartCursor}
+                  />
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-4">

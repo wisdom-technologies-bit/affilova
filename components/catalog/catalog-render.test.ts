@@ -128,8 +128,12 @@ describe("the product list", () => {
     expect(html).toContain("17 Nov 2026")
     expect(html).toContain("Draft")
     expect(html).toContain(`/products/${PRODUCT.id}`)
-    // Both the wide table and the narrow cards are in the markup; CSS picks one.
-    expect(html.match(/Instagram Growth Playbook/g)?.length).toBe(2)
+    // One card, not a table and a card: the grid is the only shape, and it is
+    // responsive rather than duplicated. The title appears on the link, in its
+    // title attribute, and in the two action labels.
+    expect(html.match(/Instagram Growth Playbook/g)?.length).toBe(4)
+    expect(html).toContain('aria-label="Edit Instagram Growth Playbook"')
+    expect(html).toContain('aria-label="View Instagram Growth Playbook"')
   })
 
   it("shows the status tabs with the current one marked", () => {
@@ -150,7 +154,9 @@ describe("the product list", () => {
       createElement(ProductList, { status: "all", initialItems: [], initialCursor: null }),
     )
 
-    expect(html).toContain("You have not created a product yet.")
+    // The designed panel rather than a sentence on its own: the heading says
+    // what is missing and the button is the one thing to do about it.
+    expect(html).toContain("Add your first product")
     expect(html).toContain('href="/products/new"')
     expect(html).not.toContain("<table")
   })

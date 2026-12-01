@@ -177,8 +177,11 @@ describe("MerchantOverviewPanel", () => {
       }),
     )
 
+    // The designed panel replaces the charts and the product list, because there
+    // is nothing to draw; it still says, in words, that the range is empty.
     expect(html).toContain("No sales in this range yet.")
-    expect(html).toContain("No product sold in this range yet.")
+    expect(html).toContain("Add your first product")
+    expect(html).toContain('href="/products/new"')
   })
 
   it("shows a skeleton before the numbers arrive", () => {

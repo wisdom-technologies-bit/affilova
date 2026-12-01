@@ -34,6 +34,14 @@ import { PerformanceTable } from "@/components/affiliate/performance-table"
 import { RequestsTable } from "@/components/affiliate/requests-table"
 import { InvitesPanel } from "@/components/affiliate/invites-panel"
 import { VendorTabs } from "@/components/affiliate/vendor-tabs"
+import { MerchantOverviewPanel } from "@/components/merchant/overview-panel"
+import { ProductList } from "@/components/catalog/product-list"
+import type { ProductSummary } from "@/lib/catalog/action-types"
+import type {
+  VendorDailyPoint,
+  VendorOverview,
+  VendorTopProduct,
+} from "@/lib/merchant/types"
 import type {
   AffiliateRequestRow,
   CommissionRow,
@@ -305,6 +313,148 @@ const INVITES: InviteRow[] = [
   },
 ]
 
+const VENDOR_OVERVIEW: VendorOverview = {
+  orders: 41,
+  grossKobo: 18_450_000,
+  vendorNetKobo: 15_867_000,
+  platformFeeKobo: 1_845_000,
+  affiliateCommissionKobo: 738_000,
+  affiliateOrders: 12,
+  refundsCount: 2,
+  refundsKobo: 900_000,
+  refundRateBps: 488,
+  pendingKobo: 3_120_000,
+  availableKobo: 12_747_000,
+}
+
+const VENDOR_SERIES: VendorDailyPoint[] = [
+  { day: "2026-11-14", orders: 4, grossKobo: 1_800_000, vendorNetKobo: 1_548_000 },
+  { day: "2026-11-15", orders: 6, grossKobo: 2_650_000, vendorNetKobo: 2_279_000 },
+  { day: "2026-11-16", orders: 3, grossKobo: 1_350_000, vendorNetKobo: 1_161_000 },
+  { day: "2026-11-17", orders: 7, grossKobo: 3_100_000, vendorNetKobo: 2_666_000 },
+  { day: "2026-11-18", orders: 5, grossKobo: 2_250_000, vendorNetKobo: 1_935_000 },
+  { day: "2026-11-19", orders: 9, grossKobo: 4_600_000, vendorNetKobo: 3_956_000 },
+  { day: "2026-11-20", orders: 7, grossKobo: 2_700_000, vendorNetKobo: 2_322_000 },
+]
+
+const VENDOR_PRODUCTS: VendorTopProduct[] = [
+  {
+    productId: "44444444-4444-4444-8444-444444444401",
+    title: "The Calm Notebook",
+    orders: 18,
+    grossKobo: 7_650_000,
+    refunds: 1,
+  },
+  {
+    productId: "44444444-4444-4444-8444-444444444402",
+    title: "The Focus Planner",
+    orders: 12,
+    grossKobo: 6_000_000,
+    refunds: 0,
+  },
+  {
+    productId: "44444444-4444-4444-8444-444444444403",
+    title: "Freelance invoice templates",
+    orders: 8,
+    grossKobo: 3_600_000,
+    refunds: 1,
+  },
+  {
+    productId: "44444444-4444-4444-8444-444444444404",
+    title: "Quiet Mornings",
+    orders: 3,
+    grossKobo: 1_200_000,
+    refunds: 0,
+  },
+]
+
+const VENDOR_PRODUCT_ROWS: ProductSummary[] = [
+  {
+    id: "44444444-4444-4444-8444-444444444401",
+    title: "The Calm Notebook",
+    slug: "calm-notebook",
+    shortDescription: "A lay-flat notebook for people who think on paper.",
+    priceKobo: 850_000,
+    currency: "NGN",
+    status: "live",
+    submittedAt: "2026-11-10T09:00:00.000Z",
+    publishedAt: "2026-11-12T09:00:00.000Z",
+    createdAt: "2026-11-09T09:00:00.000Z",
+    updatedAt: "2026-11-19T09:00:00.000Z",
+    rejectReason: null,
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444402",
+    title: "The Focus Planner",
+    slug: "focus-planner",
+    shortDescription: "A twelve week planner with a weekly review built in.",
+    priceKobo: 1_200_000,
+    currency: "NGN",
+    status: "draft",
+    submittedAt: null,
+    publishedAt: null,
+    createdAt: "2026-11-14T09:00:00.000Z",
+    updatedAt: "2026-11-18T09:00:00.000Z",
+    rejectReason: null,
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444403",
+    title: "Freelance invoice templates",
+    slug: "invoice-templates",
+    shortDescription: "Eleven invoice layouts for small studios.",
+    priceKobo: 450_000,
+    currency: "NGN",
+    status: "submitted",
+    submittedAt: "2026-11-17T09:00:00.000Z",
+    publishedAt: null,
+    createdAt: "2026-11-13T09:00:00.000Z",
+    updatedAt: "2026-11-17T09:00:00.000Z",
+    rejectReason: null,
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444404",
+    title: "Quiet Mornings",
+    slug: "quiet-mornings",
+    shortDescription: "A short audio course on starting the day slowly.",
+    priceKobo: 650_000,
+    currency: "NGN",
+    status: "paused",
+    submittedAt: "2026-11-08T09:00:00.000Z",
+    publishedAt: "2026-11-09T09:00:00.000Z",
+    createdAt: "2026-11-06T09:00:00.000Z",
+    updatedAt: "2026-11-16T09:00:00.000Z",
+    rejectReason: null,
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444405",
+    title: "The complete twelve-week programme for people who sell digital products to a very specific audience",
+    slug: "twelve-week-programme",
+    shortDescription: "The whole calendar in one place.",
+    priceKobo: 2_400_000,
+    currency: "NGN",
+    status: "rejected",
+    submittedAt: "2026-11-15T09:00:00.000Z",
+    publishedAt: null,
+    createdAt: "2026-11-11T09:00:00.000Z",
+    updatedAt: "2026-11-15T09:00:00.000Z",
+    rejectReason: "The cover image shows a price that does not match the listing.",
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444406",
+    title: "Studio accounting kit",
+    slug: "studio-accounting-kit",
+    shortDescription: "Spreadsheets for a small studio's year.",
+    priceKobo: 1_900_000,
+    currency: "NGN",
+    status: "archived",
+    submittedAt: "2026-10-02T09:00:00.000Z",
+    publishedAt: "2026-10-04T09:00:00.000Z",
+    createdAt: "2026-10-01T09:00:00.000Z",
+    updatedAt: "2026-11-02T09:00:00.000Z",
+    rejectReason: null,
+  },
+]
+
 const SUMMARY = {
   userId: "user-1",
   displayName: "Ada Okonkwo",
@@ -423,6 +573,152 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
               createElement(OverviewPanel, {
                 range: range(),
                 today: "2026-11-20",
+                ...props,
+              }),
+            ),
+          ),
+        ),
+      )
+    }
+
+    // The affiliate overview with the reading cursor on a day, which is the only
+    // way to capture a hover state from a page that has no script.
+    writeScreen(
+      "overview-cursor",
+      "Overview",
+      page(
+        "affiliate",
+        createElement(
+          "div",
+          null,
+          createElement(PageHeader, {
+            title: "Overview",
+            className: "mb-6",
+            actions: createElement(DateRangePicker, { value: range(), basePath: "/", today: "2026-11-20" }),
+          }),
+          createElement(
+            "div",
+            { className: "mt-6" },
+            createElement(OverviewPanel, {
+              range: range(),
+              today: "2026-11-20",
+              overview: OVERVIEW,
+              series: SERIES,
+              chartCursor: 5,
+            }),
+          ),
+        ),
+      ),
+    )
+
+    // The merchant overview, in its four states, with the range in the header.
+    for (const [name, props] of [
+      [
+        "merchant-overview",
+        { overview: VENDOR_OVERVIEW, series: VENDOR_SERIES, topProducts: VENDOR_PRODUCTS },
+      ],
+      [
+        "merchant-overview-empty",
+        {
+          overview: {
+            ...VENDOR_OVERVIEW,
+            orders: 0,
+            grossKobo: 0,
+            vendorNetKobo: 0,
+            platformFeeKobo: 0,
+            affiliateCommissionKobo: 0,
+            affiliateOrders: 0,
+            refundsCount: 0,
+            refundsKobo: 0,
+            refundRateBps: 0,
+            pendingKobo: 0,
+            availableKobo: 0,
+          },
+          series: [],
+          topProducts: [],
+        },
+      ],
+      ["merchant-overview-loading", { overview: null, series: [], topProducts: [], loading: true }],
+      [
+        "merchant-overview-error",
+        {
+          overview: VENDOR_OVERVIEW,
+          series: VENDOR_SERIES,
+          topProducts: VENDOR_PRODUCTS,
+          error: "The numbers could not be loaded just now.",
+        },
+      ],
+    ] as const) {
+      writeScreen(
+        name,
+        "Overview",
+        page(
+          "merchant",
+          createElement(
+            "div",
+            null,
+            createElement(PageHeader, {
+              title: "Overview",
+              description: "What your products earned, and what happened inside the range.",
+              className: "mb-6",
+              actions: createElement(DateRangePicker, { value: range(), basePath: "/", today: "2026-11-20" }),
+            }),
+            createElement(
+              "div",
+              { className: "mt-6" },
+              createElement(MerchantOverviewPanel, {
+                range: range(),
+                today: "2026-11-20",
+                ...props,
+              }),
+            ),
+          ),
+        ),
+      )
+    }
+
+    // The products list, in its four states.
+    for (const [name, props] of [
+      ["merchant-products", { initialItems: VENDOR_PRODUCT_ROWS, initialCursor: "cursor-2" }],
+      ["merchant-products-empty", { initialItems: [], initialCursor: null }],
+      ["merchant-products-loading", { initialItems: [], initialCursor: null, loading: true }],
+      [
+        "merchant-products-error",
+        {
+          initialItems: [],
+          initialCursor: null,
+          initialError: "Your products could not be loaded just now.",
+        },
+      ],
+    ] as const) {
+      writeScreen(
+        name,
+        "Products",
+        page(
+          "merchant",
+          createElement(
+            "div",
+            null,
+            createElement(PageHeader, {
+              title: "Products",
+              description: "Everything you sell, from the first draft to the products in the marketplace.",
+              className: "mb-6",
+              actions: createElement(
+                "a",
+                {
+                  href: "/products/new",
+                  className:
+                    "focus-ring inline-flex h-control-md items-center rounded-control bg-brand-600 px-5 text-dense font-medium text-background transition-colors duration-150 hover:bg-brand-700",
+                },
+                "New product",
+              ),
+            }),
+            createElement(
+              "div",
+              { className: "mt-6" },
+              createElement(ProductList, {
+                status: "all",
+                initialError: null,
                 ...props,
               }),
             ),

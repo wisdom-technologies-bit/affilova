@@ -32,8 +32,25 @@ const LG_SPAN: Readonly<Record<number, string>> = {
   4: "lg:col-span-4",
 }
 
+const XL_SPAN: Readonly<Record<number, string>> = {
+  1: "",
+  2: "xl:col-span-2",
+  3: "xl:col-span-3",
+  4: "xl:col-span-4",
+}
+
 /** How many columns the grid has at each width. */
 export const KPI_COLUMNS = { base: 2, lg: 4 } as const
+
+/**
+ * The merchant overview's grid: two columns on a tablet, four from 1280 up.
+ *
+ * It is a second entry rather than a change to KPI_COLUMNS because the affiliate
+ * dashboard's four columns start at 1024 and the merchant's at 1280, and a grid
+ * that moved under the affiliate page would be a change nobody asked for. The
+ * arithmetic is the same function, so neither can develop a hole.
+ */
+export const KPI_COLUMNS_XL = { base: 2, xl: 4 } as const
 
 /**
  * The span of each small card, given how many there are.
@@ -65,6 +82,11 @@ export function spanClass(span: Span): string {
   return [BASE_SPAN[span.base] ?? "", LG_SPAN[span.lg] ?? ""].filter((name) => name !== "").join(" ")
 }
 
+/** The same, for a grid whose wide width starts at 1280 rather than 1024. */
+export function spanClassXl(span: Span): string {
+  return [BASE_SPAN[span.base] ?? "", XL_SPAN[span.lg] ?? ""].filter((name) => name !== "").join(" ")
+}
+
 /**
  * The cells the spans fill at one width, including the feature card's own.
  *
@@ -73,7 +95,7 @@ export function spanClass(span: Span): string {
  */
 export function spannedCells(spans: readonly Span[], columns: number, featureSpan = 2): number {
   const cards = spans.reduce(
-    (sum, span) => sum + (columns === KPI_COLUMNS.lg ? span.lg : span.base),
+    (sum, span) => sum + (columns === KPI_COLUMNS.base ? span.base : span.lg),
     0,
   )
 

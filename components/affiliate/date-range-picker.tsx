@@ -1,28 +1,39 @@
+"use client"
+
 import Link from "next/link"
+import { useEffect, useId, useRef, useState } from "react"
+import type { KeyboardEvent } from "react"
 
 import { CaretDown } from "@/components/ds/icons"
 import { RANGE_PRESETS, type RangePreset } from "@/lib/dates/lagos"
 import { cn } from "@/lib/utils"
 
 // The date range control: a segmented pill of four presets, and one button that
-// reveals the From, To and Apply fields.
+// opens the From, To and Apply fields in a popover.
 //
-// It is plain HTML on purpose, and it works before any JavaScript loads:
-//   * a preset is an ordinary link, so the range lives in the URL and the page
-//     can be bookmarked, shared or reloaded;
-//   * the custom range is a <details> disclosure holding a GET form, so the
-//     keyboard story is the browser's own (Enter or Space opens it, Tab walks
-//     into the fields, Enter submits) and nothing has to be reimplemented;
-//   * the query parameters are exactly the ones the page already reads: `preset`,
-//     `from`, `to`, plus whatever else the caller passes through.
+// It is a real popover rather than a <details> disclosure, because a disclosure
+// on a page header pushes the header down when it opens and cannot show which
+// range is applied without being opened. This one:
+//   * opens on the button and closes on Escape or a click outside;
+//   * moves focus to the From field on open, and back to the button on Escape;
+//   * says the range it is showing when a custom range is applied ("14 Nov to
+//     20 Nov"), so the header answers the question without a click;
+//   * submits the same GET form, with the same query parameters, to the same
+//     path. A preset is still an ordinary link, so the range lives in the URL
+//     and the page can be bookmarked, shared or reloaded.
+//
+// The panel is in the document whether it is open or not, marked hidden while it
+// is closed: that keeps the markup server-rendered (so the page reads the same
+// before any script runs) and keeps the fields one Tab away for a screen reader
+// that has already expanded the button.
 //
 // The current preset is marked with aria-current and with the white segment, so
 // it is not colour alone. Every segment is 44px tall, which is the touch minimum:
 // this row is used on a phone as often as on a desktop.
 //
 // At 390 the pill row scrolls sideways instead of wrapping into three lines, and
-// the custom panel opens full width underneath rather than as a popover, so
-// nothing is ever clipped by the viewport.
+// the panel opens full width underneath rather than as a popover, so nothing is
+// ever clipped by the viewport.
 
 function buildHref(
   basePath: string,
@@ -48,6 +59,19 @@ const SEGMENT =
 const DATE_INPUT =
   "focus-ring mt-1 h-control-md w-full rounded-control border border-border-control bg-background px-3 text-dense text-foreground"
 
+/** "14 Nov", in Lagos time. The button has no room for the year, and the fields show it. */
+const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Lagos",
+  day: "2-digit",
+  month: "short",
+})
+
+function shortDay(value: string): string {
+  const date = new Date(`${value}T12:00:00Z`)
+
+  return Number.isNaN(date.getTime()) ? value : SHORT_DAY.format(date)
+}
+
 export function DateRangePicker({
   value,
   basePath,
@@ -60,6 +84,50 @@ export function DateRangePicker({
   today: string
 }) {
   const custom = value.preset === "custom"
+  const [open, setOpen] = useState(false)
+  const wrapper = useRef<HTMLDivElement | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const firstField = useRef<HTMLInputElement | null>(null)
+  const panelId = useId()
+
+  const label = custom ? `${shortDay(value.from)} to ${shortDay(value.to)}` : "Custom range"
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+
+    firstField.current?.focus()
+
+    function onPointerDown(event: Event): void {
+      const target = event.target
+
+      if (target instanceof Node && wrapper.current?.contains(target) === false) {
+        setOpen(false)
+      }
+    }
+
+    document.addEventListener("pointerdown", onPointerDown)
+
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown)
+    }
+  }, [open])
+
+  function close(returnFocus: boolean): void {
+    setOpen(false)
+
+    if (returnFocus) {
+      trigger.current?.focus()
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === "Escape" && open) {
+      event.stopPropagation()
+      close(true)
+    }
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
@@ -93,26 +161,40 @@ export function DateRangePicker({
         </ul>
       </nav>
 
-      <details className="group relative min-w-0">
-        <summary
+      <div ref={wrapper} className="relative min-w-0" onKeyDown={onKeyDown}>
+        <button
+          ref={trigger}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setOpen((current) => !current)
+          }}
           className={cn(
-            "focus-ring inline-flex h-control-md w-full cursor-pointer list-none items-center justify-center gap-2 rounded-full border px-4 text-small transition-colors duration-150 sm:w-auto [&::-webkit-details-marker]:hidden",
+            "focus-ring inline-flex h-control-md w-full items-center justify-center gap-2 rounded-full border px-4 text-small transition-colors duration-150 sm:w-auto",
             custom
               ? "border-brand-600 bg-brand-50 font-medium text-brand-700"
               : "border-border-control bg-background text-foreground hover:bg-surface-muted",
           )}
         >
-          Custom range
+          {label}
           <CaretDown
-            className="h-4 w-4 transition-transform duration-150 group-open:rotate-180"
+            className={cn("h-4 w-4 transition-transform duration-150", open ? "rotate-180" : "")}
             aria-hidden="true"
           />
-        </summary>
+        </button>
 
         <form
+          id={panelId}
           method="get"
           action={basePath}
-          className="mt-2 rounded-2xl border border-border bg-background p-4 shadow-overlay sm:absolute sm:right-0 sm:top-full sm:z-20 sm:mt-2 sm:w-72"
+          role="dialog"
+          aria-label="Choose a custom date range"
+          className={cn(
+            "mt-2 w-full rounded-2xl border border-border bg-background p-4 shadow-overlay sm:absolute sm:right-0 sm:top-full sm:z-20 sm:w-72",
+            open ? "" : "hidden",
+          )}
         >
           <input type="hidden" name="preset" value="custom" />
           {Object.entries(params).map(([key, paramValue]) =>
@@ -127,6 +209,7 @@ export function DateRangePicker({
                 From
               </label>
               <input
+                ref={firstField}
                 id="range-from"
                 name="from"
                 type="date"
@@ -158,7 +241,7 @@ export function DateRangePicker({
             </button>
           </div>
         </form>
-      </details>
+      </div>
     </div>
   )
 }

@@ -565,7 +565,10 @@ describe("the shell frame", () => {
   it("renders the products screen rather than a placeholder", async () => {
     const html = await renderPage(MerchantProductsPage)
 
-    expect(html).toContain("You have not created a product yet.")
+    // The real screen: the count, the status filter and the designed empty
+    // panel, rather than a placeholder for a section that was never built.
+    expect(html).toContain("0 products")
+    expect(html).toContain("Add your first product")
     expect(html).not.toContain("This section is not available yet.")
   })
 

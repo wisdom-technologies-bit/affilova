@@ -78,8 +78,13 @@ const COMPOSITION_VISIBLE = "[@media(min-height:760px)]:flex"
 // The main frame is an arch: fully rounded top, rounded foot, cropped by
 // object-cover. It is a little over half the panel's width, which is what makes
 // it read as a photograph rather than a thumbnail.
+//
+// It has no border. It had a 1px white/15 edge, and on a dark panel that edge is
+// a pale line running under the photograph: at 1px it reads as a strip of the
+// page showing through a frame that is a pixel too tall, which is exactly what
+// it looked like. The photograph is its own edge against the dark green.
 const ARCH_FRAME =
-  "relative h-full max-h-[420px] w-[58%] min-w-[190px] shrink-0 overflow-hidden rounded-t-full rounded-b-2xl border border-white/15 shadow-overlay"
+  "relative h-full max-h-[420px] w-[58%] min-w-[190px] shrink-0 overflow-hidden rounded-t-full rounded-b-2xl"
 
 // The second frame is a rounded rectangle, lifted off the first by a 4px ring in
 // the panel's own colour, which is what makes the overlap read as a cut-out

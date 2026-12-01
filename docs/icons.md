@@ -247,7 +247,7 @@ The pass added three brand marks to the set (`WhatsappLogo`, `XLogo`,
 
 | Route | before the pass | after | change |
 | --- | --- | --- | --- |
-| marketplace (affiliate host) | 554.8 KB raw / 154.4 KB gzip | 568.0 KB raw / 158.6 KB gzip | +13.2 KB raw / +4.2 KB gzip |
+| marketplace (affiliate host) | 554.8 KB raw / 154.4 KB gzip | 567.9 KB raw / 158.5 KB gzip | +13.1 KB raw / +4.1 KB gzip |
 | my links (affiliate host) | 550.2 KB raw / 154.2 KB gzip | 559.1 KB raw / 157.0 KB gzip | +8.9 KB raw / +2.8 KB gzip |
 
 That is the three new marks, each of which carries six weights like every other

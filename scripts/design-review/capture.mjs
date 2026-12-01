@@ -45,7 +45,15 @@ const PAGES = [
   // The affiliate dashboard, with the chart's reading cursor on a day: a static
   // page cannot be hovered, so the hover state is rendered.
   { name: "affiliate-overview", file: join(AFFILIATE, "overview.html") },
-  { name: "affiliate-overview-cursor", file: join(AFFILIATE, "overview-cursor.html") },
+  {
+    name: "affiliate-overview-cursor",
+    file: join(AFFILIATE, "overview-cursor.html"),
+    // The reading cursor's tooltip sits inside the first chart. On a phone that
+    // chart is below the fold, so the page is scrolled to it before the picture
+    // is taken; a screenshot of the top of a page cannot show a tooltip that is
+    // not in the viewport.
+    scrollTo: "figure",
+  },
   { name: "affiliate-overview-empty", file: join(AFFILIATE, "overview-empty.html") },
   { name: "affiliate-overview-loading", file: join(AFFILIATE, "overview-loading.html") },
   { name: "affiliate-overview-error", file: join(AFFILIATE, "overview-error.html") },
@@ -399,6 +407,20 @@ try {
         continue
       }
 
+      if (page.scrollTo !== undefined) {
+        await session.send("Runtime.evaluate", {
+          expression: `(function () {
+            var node = document.querySelector(${JSON.stringify(page.scrollTo)})
+            if (node === null) return false
+            var top = node.getBoundingClientRect().top + window.scrollY - 16
+            window.scrollTo(0, Math.max(0, top))
+            return true
+          })()`,
+          returnByValue: true,
+        })
+        await sleep(120)
+      }
+
       const shot = await session.send("Page.captureScreenshot", {
         format: "png",
         captureBeyondViewport: false,
@@ -478,14 +500,22 @@ try {
 
   // What the reading cursor's tooltip actually says, read from the page.
   const cursor = await load(
-    { name: "affiliate-overview-cursor", file: join(AFFILIATE, "overview-cursor.html") },
+    {
+    name: "affiliate-overview-cursor",
+    file: join(AFFILIATE, "overview-cursor.html"),
+    // The reading cursor's tooltip sits inside the first chart. On a phone that
+    // chart is below the fold, so the page is scrolled to it before the picture
+    // is taken; a screenshot of the top of a page cannot show a tooltip that is
+    // not in the viewport.
+    scrollTo: "figure",
+  },
     SIZES[0],
     false,
   )
 
   const tooltip = await evaluate(
     `(function () {
-      var node = document.querySelector(".shadow-overlay")
+      var node = document.querySelector("figure .shadow-overlay")
       return node === null ? null : node.textContent.replace(/\\s+/g, " ").trim()
     })()`,
   )

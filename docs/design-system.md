@@ -13,7 +13,7 @@ looking at.
 
 What we use: a strong typographic hierarchy, generous but disciplined spacing, the
 real product UI, specific copy, and a small, named set of surfaces that carry
-depth and warmth: three gradients, two shadows, five tints, sixteen-pixel cards.
+depth and warmth: four gradients, two shadows, five tints, sixteen-pixel cards.
 Those are tokens, not habits. A component reaches for `bg-feature-gradient` or
 `shadow-card`; it never writes a gradient or a shadow of its own.
 
@@ -55,9 +55,10 @@ Destructive actions are the only thing allowed to raise their voice.
 
 Each of these is a reason to send a change back.
 
-1. **No gradient written outside the token files.** Three gradients exist, they
+1. **No gradient written outside the token files.** Four gradients exist, they
    are named in `app/globals.css` and `lib/design/tokens.ts`, and a component uses
-   the class: `bg-feature-gradient`, `bg-wash-gradient`, `bg-chart-fill-gradient`.
+   the class: `bg-feature-gradient`, `bg-wash-gradient`, `bg-chart-fill-gradient`,
+   `bg-bar-gradient`.
    `components/ds/tokens-only.test.ts` fails the build on a `linear-gradient`,
    `radial-gradient` or `conic-gradient` written anywhere else. What is still
    never allowed, token or not: a gradient used as text fill, a rainbow or
@@ -260,8 +261,47 @@ What it adds to the five rules above:
 - **A tap selects a day.** `pointerdown` sets the cursor, so a touch screen gets
   the tooltip without a hover, and a touch pointer does not clear it on lift the
   way a mouse does on leave.
-- **No motion.** The tooltip appears; it does not animate. The chart height is a
-  class (`h-52`, `h-40`), identical in the loading, loaded and empty states.
+- **A monotone curve.** The line is a Fritsch–Carlson monotone cubic
+  (`monotonePath` in `components/charts/derive.ts`), not a Catmull-Rom spline.
+  The difference is honesty: a Catmull-Rom curve can overshoot between two days
+  and draw a peak that never happened, and a monotone curve cannot. A flat run
+  keeps a horizontal tangent, so a flat series is a flat line and not a ripple.
+- **An end marker.** The last day carries a filled dot with a soft ring. The ring
+  breathes only when motion is allowed; with reduced motion it is a still halo.
+- **A dashed crosshair and a dark tooltip with an arrow.** The crosshair is
+  dashed so it never reads as a gridline, the gridlines are dotted, and the
+  tooltip carries a small rotated square as its arrow.
+- **Motion, scoped to permission.** The line draws itself in 700ms, the fill and
+  any dashed second series fade in over the same 700ms, and the bars rise in a
+  30ms stagger. All of it is CSS, all of it is declared inside
+  `@media (prefers-reduced-motion: no-preference)`, and the keyframes touch only
+  opacity and transform. The chart height is a class (`h-52`, `h-40`, `h-56`),
+  identical in the loading, loaded and empty states.
+
+#### The rest of the kit
+
+Every shape on a dashboard is one of seven, all in `components/charts/`, and each
+one is a `ChartFrame` with the five rules above:
+
+| Shape | Component | What it is for |
+| --- | --- | --- |
+| Sparkline | `sparkline.tsx` | 64×28, inside a metric card: the days behind the value, with an end dot. `aria-hidden`, because the value is already text and the card states the highest day in a visually hidden sentence. Hidden below three points; the slot keeps its height. |
+| Area / line | `interactive-chart.tsx` | The primary series as a 2.5px monotone line over the `chart-fill` gradient; a second series dashed; a labelled axis. |
+| Bars | `interactive-chart.tsx` | Rounded tops, `bg-bar-gradient`, the peak bar in `brand-800` under a diagonal SVG hatch with its value in words above it ("9 orders"). Emphasis only: every bar keeps its true height. |
+| Donut | `donut.tsx` | A 12px ring, round caps, a 3px gap, and a compact figure in the middle (`₦158.7k`). Hover or focus a legend row and its amount takes the middle. The legend always carries every amount as text. |
+| Funnel | `funnel.tsx` | Three or four bars on one scale (the first step's count), with the step rate in words between them. The first bar is `brand-600`. |
+| Stacked share bar | `stacked-share-bar.tsx` | One bar split into labelled segments, with a legend of words, amounts and shares underneath. The shares sum to exactly 100 (floor, then largest remainders). |
+| Weekday strip | `day-of-week-strip.tsx` | Seven cells, Monday to Sunday, each with its total printed and a tint that follows the value. Shown only when the range holds at least 7 days. |
+
+Two derived figures need their rule stated where a reader can find it:
+
+- **The compact figure in a ring** is `compactNaira`: whole naira below ₦1,000,
+  thousands to one decimal below ₦1,000,000, millions below ₦1,000,000,000,
+  billions above that, with a trailing `.0` dropped. It never grows past eight
+  characters, which is what keeps it inside an 88px hole. The exact amount is
+  always in the legend.
+- **A weekday total** is a sum of the days in the range that fell on that
+  weekday, read in `Africa/Lagos`. The seven totals add up to the series total.
 
 ### Type
 
@@ -296,13 +336,19 @@ every KPI value and every `Money`.
   blur; the card keeps its 1px border), `shadow-card-hover` (the step up when a
   clickable card lifts 2px under a pointer, removed under reduced motion) and
   `shadow-overlay` (dialogs, sheets, popovers, menus, tooltips).
-- Three gradients, named: `bg-feature-gradient` (brand-900 to brand-800 at 135
-  degrees), `bg-wash-gradient` (brand-50 to background at 180 degrees) and
-  `bg-chart-fill-gradient` (brand-600 at 28 percent to zero at 180 degrees). A
-  component never writes a gradient.
+- Four gradients, named: `bg-feature-gradient` (brand-900 to brand-800 at 135
+  degrees), `bg-wash-gradient` (brand-50 to background at 180 degrees),
+  `bg-chart-fill-gradient` (brand-600 at 28 percent to zero at 180 degrees) and
+  `bg-bar-gradient` (brand-500 to brand-600 at 180 degrees, for the vertical fill
+  of a bar). A component never writes a gradient.
 - Motion: 150ms, `cubic-bezier(0, 0, 0.2, 1)`, colour and transform only. Under
   `prefers-reduced-motion: reduce` transitions and animations are removed, not
-  shortened.
+  shortened. Three entrance timings are named in `app/globals.css` and all three
+  are declared inside a `no-preference` block: a line draws in 700ms, a bar rises
+  in 420ms with a 30ms stagger, and a card arrives in 300ms with a 40ms stagger
+  (`.chart-draw`, `.chart-fade-in`, `.bar-grow`, `.card-rise`). The one animation
+  in script, the feature card's count-up, asks the media query before it
+  schedules a frame (`hooks/use-reduced-motion.ts`).
 - Containers: dashboards 1280px, public pages 1200px, reading 70ch. A dashboard
   is centred above 1440px and fills the column below it.
 - The shared shell: a 264px sidebar and a 64px topbar from 1024px up
@@ -319,6 +365,7 @@ Tailwind class.
 | `--gradient-feature` | `bg-feature-gradient` | brand-900 to brand-800, 135deg | The feature KPI card, the active sidebar pill, the auth panel. |
 | `--gradient-wash` | `bg-wash-gradient` | brand-50 to background, 180deg | The soft tint behind a quiet panel: the overview empty state. |
 | `--gradient-chart-fill` | `bg-chart-fill-gradient` | brand-600 at 28 percent to 0, 180deg | The fill under the clicks line. |
+| `--gradient-bar` | `bg-bar-gradient` | brand-500 to brand-600, 180deg | The vertical fill of a bar. Both stops clear 3:1 on white, so the light end of a bar still has an edge (WCAG 1.4.11). |
 | `--shadow-card` | `shadow-card` | ink at 6 percent, 24px blur | Every card on a dashboard. |
 | `--shadow-card-hover` | `shadow-card-hover` | the same, one step up | A clickable card under a pointer, lifted 2px. |
 | `--shadow-overlay` | `shadow-overlay` | ink at 18 percent, 32px blur | A dialog, sheet, popover, menu, tooltip or popover panel. |
@@ -469,6 +516,24 @@ The approved files, their photographers and their addresses are in
   each.
 
 ### Patterns this pass added
+
+- **The metric card's sparkline and its sentence.** A card's shape is
+  `aria-hidden` and its one fact is text: `Highest on 19 Nov 2026`, in a visually
+  hidden `dd`. A screen reader hears a sentence, not a path, and the number the
+  card is about stays the first thing it hears.
+- **The count-up, and why the server renders the final figure.** The feature
+  card's number is in the markup at its real value and the box is sized by an
+  invisible copy of that value, so a page with no script is correct and the
+  counting digits can never move the layout. The count runs once, for 600ms, when
+  the page hydrates, and it does not start at all under reduced motion.
+- **The compact figure in a ring, and the legend that backs it.** A full naira
+  amount is wider than the hole of an 88px ring, so the middle prints a compact
+  figure and the legend prints every exact amount. This is the fix for the
+  overflow the last review found.
+- **The phone's daily table.** The table is visible from `lg` up and sits behind
+  the same disclosure the charts use below it, so a phone page ends where the
+  reading ends. Both copies are the same component with the same columns; only one
+  is ever displayed, so neither is a second version of the truth.
 
 - **The date range popover** (`components/affiliate/date-range-picker.tsx`). The
   presets stay links, so the common case is one click and works before

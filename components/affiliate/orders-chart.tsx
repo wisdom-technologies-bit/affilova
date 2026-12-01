@@ -1,5 +1,6 @@
 import { ChartFrame } from "@/components/ds/chart-frame"
 import { InteractiveChart } from "@/components/charts/interactive-chart"
+import { countWithNoun } from "@/components/charts/derive"
 import { formatCount } from "@/lib/affiliate/definitions"
 import type { DailyPoint } from "@/lib/affiliate/read-types"
 import { formatLagosDate } from "@/lib/catalog/format"
@@ -99,6 +100,7 @@ export function OrdersChart({ points }: { points: readonly DailyPoint[] }) {
         variant="bars"
         heightClass={PLOT_HEIGHT}
         emphasizeIndex={busiestIndex}
+        peakText={countWithNoun(busiest.orders, "order")}
         label={`Orders per day: ${formatCount(total)} orders in total, at most ${formatCount(
           busiest.orders,
         )} on ${day(busiest.day)}.`}

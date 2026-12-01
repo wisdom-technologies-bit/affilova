@@ -67,18 +67,47 @@ export function ProductStatusChip({ status }: { status: ProductStatus }) {
 const ACTION =
   "focus-ring inline-flex min-h-control-md items-center rounded-control px-3 text-small font-medium transition-colors duration-150"
 
-export function ProductCard({ product }: { product: ProductSummary }) {
+export function ProductCard({
+  product,
+  cover,
+}: {
+  product: ProductSummary
+  /**
+   * A cover image for this product, or undefined for the designed block.
+   *
+   * The list's read returns no cover URL, so in the product this is always
+   * undefined and every card draws the block. The review fixtures pass one of the
+   * repository's own photographs for a few products so a screenshot shows both
+   * states side by side.
+   */
+  cover?: string
+}) {
   const rejected = product.status === "rejected" ? product.rejectReason : null
 
   return (
     <li className="group relative flex min-w-0 gap-3 rounded-2xl border border-border bg-background p-3 shadow-card transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-card-hover motion-reduce:transform-none md:flex-col md:gap-0">
-      <div className="relative w-24 shrink-0 overflow-hidden rounded-xl bg-tint-neutral-bg md:aspect-[16/10] md:w-full">
-        <span
-          aria-hidden="true"
-          className="flex h-full w-full items-center justify-center text-tint-neutral-fg"
-        >
-          <Package size="lg" />
-        </span>
+      {/* The frame is a fixed box at every width. In the row layout it used to take
+          its height from the image once the image arrived, which moved the card a
+          few pixels; a square frame of the same 96px width cannot move. */}
+      <div className="relative aspect-square w-24 shrink-0 overflow-hidden rounded-xl bg-tint-neutral-bg md:aspect-[16/10] md:w-full">
+        {cover === undefined ? (
+          <span
+            aria-hidden="true"
+            className="flex h-full w-full items-center justify-center text-tint-neutral-fg"
+          >
+            <Package size="lg" />
+          </span>
+        ) : (
+          <img
+            src={cover}
+            alt=""
+            width={640}
+            height={400}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        )}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col md:mt-3">

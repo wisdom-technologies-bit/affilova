@@ -15,9 +15,15 @@ import { describe, expect, it, vi } from "vitest"
 // It is skipped in the ordinary suite (SCREENS=1 turns it on) because it writes
 // files; the screenshots themselves are committed under docs/design-review.
 
+// The pathname the shell reads, so a screenshot of /products shows Products as
+// the current section rather than Overview. The shell decides that from the
+// visible path (components/app-shell/navigation.ts), so this is the one thing the
+// review pages have to tell it.
+const navigation = vi.hoisted(() => ({ pathname: "/" }))
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/",
+  usePathname: () => navigation.pathname,
   redirect: vi.fn(),
 }))
 
@@ -455,6 +461,22 @@ const VENDOR_PRODUCT_ROWS: ProductSummary[] = [
   },
 ]
 
+/**
+ * Cover images for the review pages only.
+ *
+ * The products read returns no cover URL, and the top-products read returns none
+ * either, so in the product every card draws the designed block. These fixtures
+ * hand four of the six products, and two of the four top products, one of the
+ * repository's own photographs, so a screenshot shows both states at once. No
+ * query and no field was added for it.
+ */
+const PRODUCT_COVERS: Readonly<Record<string, string>> = {
+  "44444444-4444-4444-8444-444444444401": "/images/photography/dashboard-promo.jpg",
+  "44444444-4444-4444-8444-444444444402": "/images/photography/auth-main.jpg",
+  "44444444-4444-4444-8444-444444444403": "/images/photography/dashboard-promo.jpg",
+  "44444444-4444-4444-8444-444444444405": "/images/photography/auth-main.jpg",
+}
+
 const SUMMARY = {
   userId: "user-1",
   displayName: "Ada Okonkwo",
@@ -511,6 +533,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
   it("writes one html file per screen", () => {
     mkdirSync(OUTPUT, { recursive: true })
     copyAssets(OUTPUT)
+
+    navigation.pathname = "/"
 
     writeScreen(
       "overview",
@@ -669,6 +693,7 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
               createElement(MerchantOverviewPanel, {
                 range: range(),
                 today: "2026-11-20",
+                covers: PRODUCT_COVERS,
                 ...props,
               }),
             ),
@@ -677,7 +702,10 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       )
     }
 
-    // The products list, in its four states.
+    // The products list, in its four states. The shell is told the visible path
+    // is /products, so the sidebar marks Products rather than Overview.
+    navigation.pathname = "/products"
+
     for (const [name, props] of [
       ["merchant-products", { initialItems: VENDOR_PRODUCT_ROWS, initialCursor: "cursor-2" }],
       ["merchant-products-empty", { initialItems: [], initialCursor: null }],
@@ -719,6 +747,7 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
               createElement(ProductList, {
                 status: "all",
                 initialError: null,
+                covers: PRODUCT_COVERS,
                 ...props,
               }),
             ),

@@ -35,7 +35,17 @@ export function reviewCss(): string {
 
   const joined = names.map((name) => readFileSync(join(CSS_DIR, name), "utf8")).join("\n")
 
-  return joined.replace(
+  // `font-display: swap` is right in the app, where the font is preloaded: the
+  // browser has it before it paints. On a review page the font is a data URI
+  // inside an inline stylesheet, so the swap lands a frame or two after first
+  // paint and every string that contains an Inter glyph moves by a pixel. That
+  // is a harness artefact, not a product shift, and it would be measured as a
+  // layout shift against a check that is meant to be about the entrance
+  // animations. Blocking for the milliseconds a data URI needs removes the
+  // artefact without changing what the page looks like.
+  const blocking = joined.replace(/font-display:swap/g, "font-display:block")
+
+  return blocking.replace(
     /(?:\/_next\/static\/media\/|\.\.\/media\/)([\w.-]+)/g,
     (whole, file: string) => {
       try {

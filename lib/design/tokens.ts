@@ -225,6 +225,18 @@ export const GRADIENTS: readonly GradientToken[] = [
     ],
     role: "The fill under the clicks line: brand-600 at 28 percent, fading to nothing at the baseline.",
   },
+  {
+    name: "Bar gradient",
+    cssVar: "--gradient-bar",
+    className: "bg-bar-gradient",
+    kind: "linear-gradient",
+    angle: "180deg",
+    stops: [
+      { colour: BRAND_500, alpha: 1, at: "0%" },
+      { colour: BRAND_600, alpha: 1, at: "100%" },
+    ],
+    role: "The vertical fill of a bar in the orders chart: brand-500 at the top, brand-600 at the base. Both stops clear 3:1 on white, so the bar keeps its edge.",
+  },
 ]
 
 /** A gradient stop as the CSS colour it paints, e.g. "hsl(var(--brand-900) / 0.28)". */
@@ -532,6 +544,7 @@ export const GRADIENT = {
   feature: GRADIENTS[0],
   wash: GRADIENTS[1],
   chartFill: GRADIENTS[2],
+  bar: GRADIENTS[3],
 } as const
 
 /** The shadows, by name. */

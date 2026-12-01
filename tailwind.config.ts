@@ -11,8 +11,9 @@ import type { Config } from 'tailwindcss'
 //   * two shadows, and both are tokens: `shadow-card` for a card (which keeps
 //     its 1px border) and `shadow-overlay` for a surface that floats above the
 //     page. `shadow-card-hover` is the step up under a pointer;
-//   * three gradients, and only three: `bg-feature-gradient`,
-//     `bg-wash-gradient` and `bg-chart-fill-gradient`. Each reads a token from
+//   * four gradients, and only four: `bg-feature-gradient`,
+//     `bg-wash-gradient`, `bg-chart-fill-gradient` and `bg-bar-gradient`. Each
+//     reads a token from
 //     app/globals.css, so a component never writes a gradient of its own;
 //   * radii: a card is 16 (rounded-2xl), a button or an input is 10
 //     (rounded-control), a chip is a pill;
@@ -180,12 +181,13 @@ const config: Config = {
         control: '10px',
         full: '9999px',
       },
-      // The three gradients. Each is a token in app/globals.css; a component
+      // The four gradients. Each is a token in app/globals.css; a component
       // writes `bg-feature-gradient`, never a gradient of its own.
       backgroundImage: {
         'feature-gradient': 'var(--gradient-feature)',
         'wash-gradient': 'var(--gradient-wash)',
         'chart-fill-gradient': 'var(--gradient-chart-fill)',
+        'bar-gradient': 'var(--gradient-bar)',
       },
       borderWidth: {
         DEFAULT: '1px',

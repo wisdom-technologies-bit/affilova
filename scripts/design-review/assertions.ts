@@ -44,6 +44,23 @@ export function reviewAssertionScript(): string {
     errors.push("unhandled rejection");
   });
 
+  // The font arrives as a data URI inside the inline stylesheet, so on a page
+  // opened from disk it can land a frame or two after first paint, and the swap
+  // from the size-adjusted fallback to Inter moves every string by a pixel. In
+  // the app the font is preloaded, so the person never sees that swap; on a
+  // review page it would be measured as a layout shift against a check that is
+  // about the entrance animations. Hiding the document until the faces are ready
+  // paints it once, in Inter, which is what the app does. Nothing is measured on
+  // a hidden element, so the layout is unchanged; only the moment of first paint
+  // moves.
+  document.documentElement.style.visibility = "hidden";
+  var show = function () { document.documentElement.style.visibility = ""; };
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(show);
+  } else {
+    window.setTimeout(show, 0);
+  }
+
   var shifts = 0;
   try {
     new PerformanceObserver(function (list) {
@@ -118,6 +135,45 @@ export function reviewAssertionScript(): string {
     return text.trim();
   }
 
+  // Only an image that is actually rendered can be a broken image on screen.
+  // The auth panel's photographs are hidden below 1024 and a hidden lazy image is
+  // never fetched, so counting them would fail a page that is correct.
+  //
+  // It is a named function and it is left on the window, because a page taller
+  // than the viewport has images with loading="lazy" that the browser has honestly
+  // not fetched yet. The capture script scrolls the page once and asks again with
+  // window.__reviewImages(), so the check is made against images the browser was
+  // given the chance to load.
+  function imageReport() {
+    return Array.prototype.slice.call(document.images).map(function (image) {
+      var rect = image.getBoundingClientRect();
+      var style = getComputedStyle(image);
+
+      return {
+        src: (image.currentSrc || image.getAttribute("src") || "").split("/").pop(),
+        complete: image.complete,
+        width: image.naturalWidth,
+        rendered:
+          rect.width > 1 &&
+          rect.height > 1 &&
+          style.display !== "none" &&
+          style.visibility !== "hidden"
+      };
+    });
+  }
+
+  window.__reviewImages = function () {
+    var images = imageReport();
+
+    return {
+      images: images,
+      imagesBroken: images.filter(function (image) {
+        return image.rendered && (!image.complete || image.width === 0);
+      }).length,
+      imagesHidden: images.filter(function (image) { return !image.rendered; }).length
+    };
+  };
+
   function run() {
     var families = {};
     var contrastFailures = [];
@@ -154,24 +210,7 @@ export function reviewAssertionScript(): string {
       }
     });
 
-    // Only an image that is actually rendered can be a broken image on screen.
-    // The auth panel's photographs are hidden below 1024 and a hidden lazy image
-    // is never fetched, so counting them would fail a page that is correct.
-    var images = Array.prototype.slice.call(document.images).map(function (image) {
-      var rect = image.getBoundingClientRect();
-      var style = getComputedStyle(image);
-
-      return {
-        src: (image.currentSrc || image.getAttribute("src") || "").split("/").pop(),
-        complete: image.complete,
-        width: image.naturalWidth,
-        rendered:
-          rect.width > 1 &&
-          rect.height > 1 &&
-          style.display !== "none" &&
-          style.visibility !== "hidden"
-      };
-    });
+    var images = imageReport();
 
     // FontFaceSet is a Set: it has no length and no indices, so
     // Array.prototype.slice.call(document.fonts) is always empty. Array.from is

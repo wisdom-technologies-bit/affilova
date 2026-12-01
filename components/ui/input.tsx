@@ -12,6 +12,10 @@ import { cn } from '@/lib/utils'
  * height and the radius are the same property group: a caller's `h-12` lands
  * next to this element's `h-control-md`, and which one wins depends on the order
  * Tailwind emitted them in, not on what the caller meant. A size picks one set.
+ *
+ * It is called `fieldSize`, not `size`, because `size` is already an HTML input
+ * attribute (the width in characters) and shadowing it would type the element as
+ * `number` everywhere it is spread.
  */
 const SIZE: Readonly<Record<'md' | 'lg', string>> = {
   md: 'h-control-md rounded-md',
@@ -20,8 +24,8 @@ const SIZE: Readonly<Record<'md' | 'lg', string>> = {
 
 const Input = React.forwardRef<
   HTMLInputElement,
-  React.ComponentProps<'input'> & { size?: 'md' | 'lg' }
->(({ className, type, size = 'md', ...props }, ref) => {
+  React.ComponentProps<'input'> & { fieldSize?: 'md' | 'lg' }
+>(({ className, type, fieldSize = 'md', ...props }, ref) => {
   return (
     <input
       type={type}
@@ -30,7 +34,7 @@ const Input = React.forwardRef<
         // invalid state is a border colour plus the message a Field renders,
         // never the border alone.
         'focus-ring flex w-full border border-border-control bg-background px-3 py-2 text-dense text-foreground transition-colors duration-150 file:border-0 file:bg-transparent file:text-small file:font-medium file:text-foreground placeholder:text-text-subtle disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-subtle aria-[invalid=true]:border-danger',
-        SIZE[size],
+        SIZE[fieldSize],
         className,
       )}
       ref={ref}

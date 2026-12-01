@@ -372,7 +372,10 @@ The approved files, their photographers and their addresses are in
 - `Input`, `Textarea`, `Select`: 44px, `--border-control`, the system focus ring,
   a disabled surface, and `aria-invalid` drawing a danger border. The border is
   never the only error signal: a `Field` renders the message and ties it to the
-  control.
+  control. `Input` takes `size="lg"` for the 48px auth field on a 10px radius;
+  the size is a prop because height and radius are one property group, and a
+  class passed in from outside loses to the primitive's own `h-control-md`
+  depending on the order Tailwind emitted them in.
 - `Checkbox`, `RadioGroup`, `Switch`: an 18px control (a switch is a track and a
   thumb), a 3:1 edge, and a state that changes shape as well as colour.
 - `Tabs`: a muted track, a white active tab, and `shadow-card` on the active tab,

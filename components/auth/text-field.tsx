@@ -41,7 +41,7 @@ export function TextField({ id, label, hint, error, trailing, className, ...prop
           <Input
             {...props}
             {...field}
-            size="lg"
+            fieldSize="lg"
             className={cn(trailing === undefined ? undefined : "pr-12")}
           />
 

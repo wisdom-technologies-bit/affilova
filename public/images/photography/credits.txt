@@ -1,6 +1,6 @@
 Photography credits
 
-The three photographs in public/images/photography/ are licensed under the
+The nine photographs in public/images/photography/ are licensed under the
 Unsplash License (free to use, no permission needed, no attribution required).
 They are credited here because the design system asks for it.
 
@@ -20,4 +20,40 @@ dashboard-promo.jpg
   Photographer: Ayoola Salako
   Photo: https://unsplash.com/photos/black-laptop-computer-on-brown-wooden-table-BPZX9pTacXE
   Description: A creator's desk with a laptop and a podcast recorder, Lagos, Nigeria.
+  Licence: Unsplash License
+
+creator-desk.jpg
+  Photographer: Vitaly Gariev (@silverkblack)
+  Photo: https://unsplash.com/photos/man-working-at-a-desk-with-laptop-and-notebook-eFsTIHD79yY
+  Description: A man working at a desk with a laptop and a notebook.
+  Licence: Unsplash License
+
+two-at-laptop.jpg
+  Photographer: Sandisk (@sandisk)
+  Photo: https://unsplash.com/photos/two-colleagues-collaborating-on-a-laptop-in-a-modern-office-q-PLVUhxzbo
+  Description: Two colleagues collaborating on a laptop in a modern office.
+  Licence: Unsplash License
+
+phone-in-hand.jpg
+  Photographer: Mason Supply (@masonsupply)
+  Photo: https://unsplash.com/photos/a-close-up-of-a-person-holding-a-cell-phone-0EPdmsBguGU
+  Description: A close-up of a person holding a cell phone.
+  Licence: Unsplash License
+
+shop-interior.jpg
+  Photographer: Duc Van (@duke91)
+  Photo: https://unsplash.com/photos/interior-of-a-small-shop-with-shelves-and-counter-B2-H2Wy7xzM
+  Description: The interior of a small shop, with shelves and a counter.
+  Licence: Unsplash License
+
+recording-studio.jpg
+  Photographer: Austin Distel (@austindistel)
+  Photo: https://unsplash.com/photos/men-recording-podcast-in-studio-Hg3BHX6U5jg
+  Description: Two men wearing headphones, recording a podcast at a wooden table in a studio.
+  Licence: Unsplash License
+
+tablet-reading.jpg
+  Photographer: Artur Ament (@atyr)
+  Photo: https://unsplash.com/photos/a-person-is-reading-an-e-book-on-a-tablet-asNFzA9n0B0
+  Description: A person reading an e-book on a tablet.
   Licence: Unsplash License

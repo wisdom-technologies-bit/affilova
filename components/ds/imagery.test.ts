@@ -79,12 +79,18 @@ function authPanel(): string {
 }
 
 describe("the photography files", () => {
-  it("holds the three approved photographs and their credits", () => {
+  it("holds the nine approved photographs and their credits", () => {
     expect(readdirSync(PHOTOGRAPHY).sort()).toEqual([
       "auth-main.jpg",
       "auth-secondary.jpg",
+      "creator-desk.jpg",
       "credits.txt",
       "dashboard-promo.jpg",
+      "phone-in-hand.jpg",
+      "recording-studio.jpg",
+      "shop-interior.jpg",
+      "tablet-reading.jpg",
+      "two-at-laptop.jpg",
     ])
   })
 

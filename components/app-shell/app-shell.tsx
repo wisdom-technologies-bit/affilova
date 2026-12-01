@@ -29,8 +29,12 @@ const APP_ACTIONS = [
  *
  * The marketplace is listed for everyone: it is the public site, not a
  * permission. The app being viewed is left out.
+ *
+ * Every field is a string, because this list is handed to the "use client" app
+ * switcher. Exported so components/app-shell/nav-boundary.test.ts can check that
+ * it survives the trip as plain data.
  */
-function switcherApps(app: ShellApp, roles: readonly AppRole[]): SwitcherApp[] {
+export function switcherApps(app: ShellApp, roles: readonly AppRole[]): SwitcherApp[] {
   const entries: SwitcherApp[] = []
 
   for (const entry of APP_ACTIONS) {
@@ -61,6 +65,10 @@ export function AppShell({
 }) {
   const nav = SHELL_NAVIGATION[app]
 
+  // Everything below the frame is plain data: a label, a path and an icon key per
+  // section, and a label and an href per app. Sidebar and Topbar are client
+  // components, so nothing here may be a function (Sentry AFFILOVA-4). The icons
+  // are resolved from their keys inside those components, in ./nav-icons.ts.
   return (
     <div className="min-h-screen bg-surface-subtle text-foreground">
       <a

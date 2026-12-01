@@ -8,8 +8,14 @@ import type { Config } from 'tailwindcss'
 // asserted in lib/design/contrast.test.ts.
 //
 // What the config decides:
-//   * one shadow, for overlays. Cards are a 1px border;
-//   * radii 6 / 8 / 12 / 16, and nothing else except a pill;
+//   * two shadows, and both are tokens: `shadow-card` for a card (which keeps
+//     its 1px border) and `shadow-overlay` for a surface that floats above the
+//     page. `shadow-card-hover` is the step up under a pointer;
+//   * three gradients, and only three: `bg-feature-gradient`,
+//     `bg-wash-gradient` and `bg-chart-fill-gradient`. Each reads a token from
+//     app/globals.css, so a component never writes a gradient of its own;
+//   * radii: a card is 16 (rounded-2xl), a button or an input is 10
+//     (rounded-control), a chip is a pill;
 //   * a 4px spacing scale with three named control heights (36 / 44 / 52);
 //   * the type scale, so `text-h1` means 30/36 semibold and not "roughly big";
 //   * three container widths: dashboard 1152, public 1200, reading 70ch.
@@ -28,6 +34,8 @@ const config: Config = {
     // cannot quietly pick up `shadow-sm`.
     boxShadow: {
       none: 'none',
+      card: 'var(--shadow-card)',
+      'card-hover': 'var(--shadow-card-hover)',
       overlay: 'var(--shadow-overlay)',
     },
     extend: {
@@ -111,6 +119,10 @@ const config: Config = {
             bg: 'hsl(var(--tint-neutral-bg) / <alpha-value>)',
             fg: 'hsl(var(--tint-neutral-fg) / <alpha-value>)',
           },
+          rose: {
+            bg: 'hsl(var(--tint-rose-bg) / <alpha-value>)',
+            fg: 'hsl(var(--tint-rose-fg) / <alpha-value>)',
+          },
         },
         // The dark surface the one feature card uses, and its two text colours.
         feature: {
@@ -162,7 +174,18 @@ const config: Config = {
         md: '8px',
         lg: '12px',
         xl: '16px',
+        // A card. The name is the system's, not Tailwind's scale.
+        '2xl': '16px',
+        // A button or an input.
+        control: '10px',
         full: '9999px',
+      },
+      // The three gradients. Each is a token in app/globals.css; a component
+      // writes `bg-feature-gradient`, never a gradient of its own.
+      backgroundImage: {
+        'feature-gradient': 'var(--gradient-feature)',
+        'wash-gradient': 'var(--gradient-wash)',
+        'chart-fill-gradient': 'var(--gradient-chart-fill)',
       },
       borderWidth: {
         DEFAULT: '1px',

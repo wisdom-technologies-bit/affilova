@@ -1,9 +1,12 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { createElement, type ElementType, type ReactElement, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
+
+import { reviewAssertionScript } from "./assertions"
+import { copyAssets, fontClass, reviewCss } from "./styles"
 
 // The design system review pages.
 //
@@ -75,8 +78,6 @@ const h = createElement as unknown as (
 ) => ReactElement
 
 const OUTPUT = join(process.cwd(), "docs/design-review/system/html")
-const CSS_DIR = join(process.cwd(), ".next/static/chunks")
-const MEDIA_DIR = join(process.cwd(), ".next/static/media")
 
 const STAFF: AccountSummary = {
   userId: "11111111-1111-4111-8111-111111111101",
@@ -151,36 +152,7 @@ const PRODUCTS: readonly ProductSummary[] = [
   },
 ]
 
-/** Every stylesheet the build emitted, with the self-hosted fonts inlined. */
-function css(): string {
-  let names: string[] = []
-
-  try {
-    names = readdirSync(CSS_DIR).filter((name) => name.endsWith(".css"))
-  } catch {
-    return ""
-  }
-
-  const joined = names.map((name) => readFileSync(join(CSS_DIR, name), "utf8")).join("\n")
-
-  // The build points at /_next/static/media/..., which is a server path. The
-  // review pages are opened from disk, so each font file becomes a data URI and
-  // the page needs no network at all.
-  return joined.replace(/(?:\/_next\/static\/media\/|\.\.\/media\/)([\w.-]+)/g, (whole, file: string) => {
-    try {
-      return `data:font/woff2;base64,${readFileSync(join(MEDIA_DIR, file)).toString("base64")}`
-    } catch {
-      return whole
-    }
-  })
-}
-
-/** The class next/font puts on <body>, which defines --font-inter. */
-function fontClass(styles: string): string {
-  const match = /\.([A-Za-z0-9_-]+__variable)\s*\{/.exec(styles)
-
-  return match === null ? "" : match[1]
-}
+const STYLES = reviewCss()
 
 function document(styles: string, title: string, body: string): string {
   return `<!doctype html>
@@ -189,9 +161,10 @@ function document(styles: string, title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<style>${styles}</style>
+<style id="review-style">${styles}</style>
+${reviewAssertionScript()}
 </head>
-<body class="${fontClass(styles)} bg-background font-sans text-foreground antialiased">${body}</body>
+<body class="${fontClass(STYLES)} bg-background font-sans text-foreground antialiased">${body}</body>
 </html>`
 }
 
@@ -217,8 +190,9 @@ function shell(app: "merchant" | "admin", user: AccountSummary, children: ReactN
 describe.skipIf(process.env.SCREENS !== "1")("the design system review pages", () => {
   it("writes the style guide, the auth screens and the product list", () => {
     mkdirSync(OUTPUT, { recursive: true })
+    copyAssets(OUTPUT)
 
-    const styles = css()
+    const styles = STYLES
     writeFileSync(join(OUTPUT, "app.css"), styles)
 
     // The style guide, in the admin shell, exactly as the route renders it.

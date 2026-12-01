@@ -39,7 +39,7 @@ export function ResetLinkSentPanel({ email }: { email: string }) {
     <div>
       <EnvelopeSimple size="lg" className="text-brand-600" />
 
-      <h1 className="mt-4 text-h1 text-foreground">Check your email</h1>
+      <h1 className="mt-4 text-display-sm text-foreground">Check your email</h1>
 
       <p className="mt-3 text-body text-text-muted">
         If an account exists for <span className="font-medium text-foreground">{email}</span>, we have sent
@@ -117,8 +117,8 @@ export function ForgotPasswordForm({ error }: ForgotPasswordFormProps) {
 
   return (
     <div>
-      <h1 className="text-h1 text-foreground">Reset your password</h1>
-      <p className="mt-2 text-body text-text-muted">
+      <h1 className="text-display-sm text-foreground">Reset your password</h1>
+      <p className="mt-2 max-w-[42ch] text-body text-text-muted">
         Enter your email address and we will send you a reset link.
       </p>
 

@@ -160,12 +160,42 @@ describe("the shell frame", () => {
     expect(markup).toContain("border-b border-border")
   })
 
-  it("gives the sidebar rows a 44px target, a 20px mark and a brand-900 pill when current", () => {
+  it("gives the sidebar rows a 44px target, a 20px mark and the feature gradient when current", () => {
     const markup = render("affiliate")
 
     expect(markup).toContain("min-h-control-md")
-    expect(markup).toContain("bg-brand-900 text-white")
+    // The pill is the dark feature gradient token, never a flat colour and never
+    // a gradient written by hand (components/ds/tokens-only.test.ts checks the
+    // second half of that).
+    expect(markup).toContain("bg-feature-gradient text-white")
     expect(markup).toContain("rounded-full")
     expect(markup).toContain('width="20" height="20"')
+  })
+
+  it("names the app in the topbar, and the section too on a phone", () => {
+    const markup = render("affiliate")
+
+    // The chip is the app, present at every width from sm up.
+    expect(markup).toContain(">Affiliate</span>")
+    // The section title is in the bar only below lg, where the sidebar is a drawer.
+    expect(markup).toContain("lg:hidden")
+  })
+
+  it("keeps the account menu in the topbar and the app switcher in the sidebar", () => {
+    const markup = render("affiliate")
+
+    const header = markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"))
+    const aside = markup.slice(markup.indexOf("<aside"), markup.indexOf("</aside>"))
+
+    expect(header).toContain("Open account menu")
+    expect(header).not.toContain("Switch app")
+    expect(aside).toContain("Switch app")
+    expect(aside).not.toContain("Open account menu")
+  })
+
+  it("puts the app switcher in a quiet tinted panel at the foot of the sidebar", () => {
+    const markup = render("affiliate")
+
+    expect(markup).toContain("bg-tint-neutral-bg")
   })
 })

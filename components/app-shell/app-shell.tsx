@@ -70,7 +70,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <Sidebar app={app} label={nav.label} items={nav.items} user={user} apps={switcherApps(app, roles)} />
+      <Sidebar app={app} label={nav.label} items={nav.items} apps={switcherApps(app, roles)} />
 
       <div className="lg:pl-sidebar">
         <Topbar app={app} label={nav.label} items={nav.items} user={user} apps={switcherApps(app, roles)} />

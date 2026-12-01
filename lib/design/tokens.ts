@@ -100,6 +100,18 @@ export const BRAND_600 = token(
   "Text on white and the primary button. 5.09:1, which is why the action green is one step darker than the logo green.",
 )
 export const BRAND_700 = token("--brand-700", "Brand 700", "#0D6B34", "The primary button on hover, and a link on white.")
+export const BRAND_800 = token(
+  "--brand-800",
+  "Brand 800",
+  "#0A5228",
+  "The far stop of the feature gradient. Never a flat surface on its own.",
+)
+export const BRAND_900 = token(
+  "--brand-900",
+  "Brand 900",
+  "#083F25",
+  "The near stop of the feature gradient, and the active sidebar pill. One digit away from the feature surface, which is written out at full precision.",
+)
 
 // Semantic pairs. Each is a text colour on its own pale background, measured at
 // 4.5:1 or better, and always paired with an icon and a word.
@@ -127,6 +139,8 @@ export const TINT_VIOLET_BG = token("--tint-violet-bg", "Tint violet surface", "
 export const TINT_VIOLET_FG = token("--tint-violet-fg", "Tint violet text", "#4A2C7A", "The word and icon on a violet status chip.")
 export const TINT_NEUTRAL_BG = token("--tint-neutral-bg", "Tint neutral surface", "#F1F3F1", "The quiet row background, and the surface of a neutral chip.")
 export const TINT_NEUTRAL_FG = token("--tint-neutral-fg", "Tint neutral text", "#3F463F", "The word and icon on a neutral chip.")
+export const TINT_ROSE_BG = token("--tint-rose-bg", "Tint rose surface", "#FDECF0", "The surface of a rose tint: a number that is behind its usual pace, and a quiet panel that leans warm.")
+export const TINT_ROSE_FG = token("--tint-rose-fg", "Tint rose text", "#8A1B36", "The word and icon on a rose tint.")
 
 // The one dark surface in the product: the feature card at the top of a
 // dashboard. brand-900, written out at full precision so the token is measured
@@ -134,6 +148,140 @@ export const TINT_NEUTRAL_FG = token("--tint-neutral-fg", "Tint neutral text", "
 export const FEATURE_SURFACE = token("--feature-surface", "Feature surface", "#083F26", "The dark card that carries the one number a page is about.")
 export const FEATURE_FOREGROUND = token("--feature-foreground", "Feature text", "#FFFFFF", "The label and the number on the feature card.")
 export const FEATURE_FOREGROUND_MUTED = token("--feature-foreground-muted", "Feature text muted", "#C7D9CD", "The definition line on the feature card.")
+
+// ---------------------------------------------------------------------------
+// Gradients
+//
+// A gradient is allowed, and only as one of these three named tokens. A
+// component writes `bg-feature-gradient` and never a `linear-gradient(...)` of
+// its own: components/ds/tokens-only.test.ts fails on a gradient written
+// anywhere outside this file and app/globals.css.
+//
+// The rules the three keep:
+//   * a gradient is a surface, never a text fill;
+//   * every stop is a colour the palette already has, so no gradient introduces
+//     a hue the system cannot measure;
+//   * two stops at most, one direction, and it never moves.
+// ---------------------------------------------------------------------------
+
+/** One stop in a gradient: the token it paints, its alpha, and where it sits. */
+export interface GradientStop {
+  /** The colour token the stop paints. */
+  colour: ColourToken
+  /** 0 to 1. 1 is opaque. */
+  alpha: number
+  /** A CSS position: "0%", "100%". */
+  at: string
+}
+
+/** A named gradient: where it lives in CSS, how it is drawn, and what for. */
+export interface GradientToken {
+  name: string
+  cssVar: string
+  /** The Tailwind utility a component writes. */
+  className: string
+  /** The gradient function. Only linear gradients exist in the system. */
+  kind: "linear-gradient"
+  /** The angle, e.g. "135deg". */
+  angle: string
+  stops: readonly GradientStop[]
+  role: string
+}
+
+export const GRADIENTS: readonly GradientToken[] = [
+  {
+    name: "Feature gradient",
+    cssVar: "--gradient-feature",
+    className: "bg-feature-gradient",
+    kind: "linear-gradient",
+    angle: "135deg",
+    stops: [
+      { colour: BRAND_900, alpha: 1, at: "0%" },
+      { colour: BRAND_800, alpha: 1, at: "100%" },
+    ],
+    role: "The dark green surface: the feature card, the active sidebar pill, the auth panel.",
+  },
+  {
+    name: "Wash gradient",
+    cssVar: "--gradient-wash",
+    className: "bg-wash-gradient",
+    kind: "linear-gradient",
+    angle: "180deg",
+    stops: [
+      { colour: BRAND_50, alpha: 1, at: "0%" },
+      { colour: BACKGROUND, alpha: 1, at: "100%" },
+    ],
+    role: "A soft tint behind a quiet panel, fading into the page it sits on.",
+  },
+  {
+    name: "Chart fill gradient",
+    cssVar: "--gradient-chart-fill",
+    className: "bg-chart-fill-gradient",
+    kind: "linear-gradient",
+    angle: "180deg",
+    stops: [
+      { colour: BRAND_600, alpha: 0.28, at: "0%" },
+      { colour: BRAND_600, alpha: 0, at: "100%" },
+    ],
+    role: "The fill under the clicks line: brand-600 at 28 percent, fading to nothing at the baseline.",
+  },
+]
+
+/** A gradient stop as the CSS colour it paints, e.g. "hsl(var(--brand-900) / 0.28)". */
+function stopCss(stop: GradientStop): string {
+  const triplet = `hsl(var(${stop.colour.cssVar}))`
+
+  return stop.alpha === 1 ? triplet : `hsl(var(${stop.colour.cssVar}) / ${stop.alpha})`
+}
+
+/**
+ * The gradient as one CSS value, written from the tokens above.
+ *
+ * app/globals.css has to hold exactly this string for each gradient, and
+ * lib/design/contrast.test.ts compares the two, so a stop cannot be changed in
+ * one place and drift in the other.
+ */
+export function gradientCss(gradient: GradientToken): string {
+  return `${gradient.kind}(${gradient.angle}, ${gradient.stops
+    .map((stop) => `${stopCss(stop)} ${stop.at}`)
+    .join(", ")})`
+}
+
+// ---------------------------------------------------------------------------
+// Shadows
+//
+// Two shadows, both tokens: one for a card, one for an overlay. A card keeps its
+// 1px border, so the shadow is depth and never the only edge.
+// ---------------------------------------------------------------------------
+
+/** A named shadow: where it lives in CSS, the Tailwind class, and what for. */
+export interface ShadowToken {
+  name: string
+  cssVar: string
+  className: string
+  role: string
+}
+
+export const SHADOWS: readonly ShadowToken[] = [
+  {
+    name: "Card shadow",
+    cssVar: "--shadow-card",
+    className: "shadow-card",
+    role: "Every card on a dashboard: a very low-opacity ink under a large blur, with the 1px border kept.",
+  },
+  {
+    name: "Card shadow, hover",
+    cssVar: "--shadow-card-hover",
+    className: "shadow-card-hover",
+    role: "The step up when a clickable card is hovered and lifts 2px. Removed under reduced motion.",
+  },
+  {
+    name: "Overlay shadow",
+    cssVar: "--shadow-overlay",
+    className: "shadow-overlay",
+    role: "A dialog, a sheet, a popover, a menu, a tooltip: the only surfaces that float above the page.",
+  },
+]
 
 /** Every colour token, in the order the style guide shows them. */
 export const COLOUR_TOKENS: readonly ColourToken[] = [
@@ -151,6 +299,8 @@ export const COLOUR_TOKENS: readonly ColourToken[] = [
   BRAND_500,
   BRAND_600,
   BRAND_700,
+  BRAND_800,
+  BRAND_900,
   SUCCESS,
   SUCCESS_SUBTLE,
   WARNING,
@@ -169,6 +319,8 @@ export const COLOUR_TOKENS: readonly ColourToken[] = [
   TINT_VIOLET_FG,
   TINT_NEUTRAL_BG,
   TINT_NEUTRAL_FG,
+  TINT_ROSE_BG,
+  TINT_ROSE_FG,
   FEATURE_SURFACE,
   FEATURE_FOREGROUND,
   FEATURE_FOREGROUND_MUTED,
@@ -203,6 +355,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { name: "Blue chip text", foreground: TINT_BLUE_FG, background: TINT_BLUE_BG, minimum: 4.5 },
   { name: "Violet chip text", foreground: TINT_VIOLET_FG, background: TINT_VIOLET_BG, minimum: 4.5 },
   { name: "Neutral chip text", foreground: TINT_NEUTRAL_FG, background: TINT_NEUTRAL_BG, minimum: 4.5 },
+  { name: "Rose chip text", foreground: TINT_ROSE_FG, background: TINT_ROSE_BG, minimum: 4.5 },
   { name: "Feature card text", foreground: FEATURE_FOREGROUND, background: FEATURE_SURFACE, minimum: 4.5 },
   {
     name: "Feature card definition line",
@@ -323,12 +476,18 @@ export const SPACING_SCALE: readonly { token: string; px: number; use: string }[
   { token: "4xl", px: 64, use: "Above and below a public hero." },
 ]
 
-/** Radii. Nothing in the system is fully round except an avatar and a pill. */
-export const RADII: readonly { token: string; px: number; use: string }[] = [
-  { token: "sm", px: 6, use: "A badge, a small chip, a checkbox." },
-  { token: "md", px: 8, use: "The default: buttons, inputs, cards." },
-  { token: "lg", px: 12, use: "A dialog, a sheet, a large panel." },
-  { token: "xl", px: 16, use: "A public page card. Never inside the product." },
+/**
+ * Radii. Three shapes, and nothing else: a card is 16px, a button or an input is
+ * 10px, and a chip is a pill. The smaller steps stay for the things that are not
+ * a card (a badge, a checkbox, a dialog's inner block).
+ */
+export const RADII: readonly { token: string; px: number; use: string; className: string }[] = [
+  { token: "sm", px: 6, use: "A small chip, a checkbox, a skeleton block.", className: "rounded-sm" },
+  { token: "control", px: 10, use: "Every button and every input, at every size.", className: "rounded-control" },
+  { token: "md", px: 8, use: "An inner block that is not a card: a menu row, a tab.", className: "rounded-md" },
+  { token: "lg", px: 12, use: "A dialog, a sheet, a popover, a large inner panel.", className: "rounded-lg" },
+  { token: "2xl", px: 16, use: "Every card in the product.", className: "rounded-2xl" },
+  { token: "full", px: 9999, use: "A chip, a pill, an avatar. Nothing else.", className: "rounded-full" },
 ]
 
 /** The one motion token, and the override that removes it. */
@@ -368,6 +527,20 @@ export const CHART_PALETTE: readonly {
   { name: "Series 5", cssVar: "--chart-5", hex: "#B42318", marker: "cross", dash: "1 4" },
 ]
 
+/** The gradients, by name, for code that needs the class or the CSS value. */
+export const GRADIENT = {
+  feature: GRADIENTS[0],
+  wash: GRADIENTS[1],
+  chartFill: GRADIENTS[2],
+} as const
+
+/** The shadows, by name. */
+export const SHADOW = {
+  card: SHADOWS[0],
+  cardHover: SHADOWS[1],
+  overlay: SHADOWS[2],
+} as const
+
 /** The token set as one object, for code that needs a colour by name. */
 export const TOKENS = {
   background: BACKGROUND,
@@ -384,6 +557,8 @@ export const TOKENS = {
   brand500: BRAND_500,
   brand600: BRAND_600,
   brand700: BRAND_700,
+  brand800: BRAND_800,
+  brand900: BRAND_900,
   success: SUCCESS,
   successSubtle: SUCCESS_SUBTLE,
   warning: WARNING,
@@ -402,6 +577,8 @@ export const TOKENS = {
   tintVioletFg: TINT_VIOLET_FG,
   tintNeutralBg: TINT_NEUTRAL_BG,
   tintNeutralFg: TINT_NEUTRAL_FG,
+  tintRoseBg: TINT_ROSE_BG,
+  tintRoseFg: TINT_ROSE_FG,
   featureSurface: FEATURE_SURFACE,
   featureForeground: FEATURE_FOREGROUND,
   featureForegroundMuted: FEATURE_FOREGROUND_MUTED,

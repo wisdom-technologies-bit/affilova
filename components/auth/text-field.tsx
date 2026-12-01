@@ -2,6 +2,7 @@ import type { InputHTMLAttributes, ReactNode } from "react"
 
 import { Field } from "@/components/ds/field"
 import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 
 // A labelled text input with optional helper text, an inline error and an
 // optional control on the right (used by the password field for show/hide).
@@ -35,7 +36,14 @@ export function TextField({ id, label, hint, error, trailing, className, ...prop
     >
       {(field) => (
         <div className="relative">
-          <Input {...props} {...field} className={trailing === undefined ? undefined : "pr-12"} />
+          {/* 48px and the control radius, chosen by the primitive rather than
+              overridden by a class: see the `size` prop in components/ui/input. */}
+          <Input
+            {...props}
+            {...field}
+            size="lg"
+            className={cn(trailing === undefined ? undefined : "pr-12")}
+          />
 
           {trailing === undefined ? null : (
             <div className="absolute inset-y-0 right-0 flex items-center pr-1">{trailing}</div>

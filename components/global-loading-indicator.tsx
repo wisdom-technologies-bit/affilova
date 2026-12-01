@@ -39,8 +39,8 @@ export default function GlobalLoadingIndicator() {
   if (!isLoading) return null
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 bg-white shadow-lg rounded-full p-3 border border-green-200 animate-in fade-in slide-in-from-bottom-2 duration-300">
-      <CircleNotch className="w-5 h-5 text-green-500 animate-spin" />
+    <div className="fixed bottom-4 left-4 z-50 bg-background shadow-overlay rounded-full p-3 border border-border animate-in fade-in slide-in-from-bottom-2 duration-300">
+      <CircleNotch className="w-5 h-5 text-brand-600 animate-spin" />
     </div>
   )
 }

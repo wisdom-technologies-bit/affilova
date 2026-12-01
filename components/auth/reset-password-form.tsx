@@ -34,8 +34,8 @@ export function PasswordUpdatedPanel() {
     <div>
       <CheckCircle size="lg" tone="success" className="text-success" />
 
-      <h1 className="mt-4 text-h1 text-foreground">Password updated</h1>
-      <p className="mt-2 text-body text-text-muted">
+      <h1 className="mt-4 text-display-sm text-foreground">Password updated</h1>
+      <p className="mt-2 max-w-[42ch] text-body text-text-muted">
         Your password has been changed. Use it the next time you sign in.
       </p>
 
@@ -100,8 +100,8 @@ export function ResetPasswordForm() {
 
   return (
     <div>
-      <h1 className="text-h1 text-foreground">Choose a new password</h1>
-      <p className="mt-2 text-body text-text-muted">{PASSWORD_GUIDANCE}</p>
+      <h1 className="text-display-sm text-foreground">Choose a new password</h1>
+      <p className="mt-2 max-w-[42ch] text-body text-text-muted">{PASSWORD_GUIDANCE}</p>
 
       {formError !== null ? (
         <div className="mt-6">

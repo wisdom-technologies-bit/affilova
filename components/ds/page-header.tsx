@@ -94,8 +94,13 @@ export function PageHeader({
           {children === undefined ? null : <div className="mt-3">{children}</div>}
         </div>
 
+        {/* min-w-0 and no shrink-0 below sm: an action that cannot shrink (the
+            date range pill row is one) would otherwise push the whole page wider
+            than a phone. */}
         {actions === undefined ? null : (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+            {actions}
+          </div>
         )}
       </div>
     </header>

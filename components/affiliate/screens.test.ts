@@ -238,7 +238,9 @@ describe("the overview", () => {
     )
 
     // One feature surface on the page, holding the commission the page is about.
-    expect(markup.match(/bg-feature\b/g) ?? []).toHaveLength(1)
+    // It is the feature gradient token, not a flat fill and not a hand-written
+    // gradient: components/ds/tokens-only.test.ts holds the second half.
+    expect(markup.match(/bg-feature-gradient\b/g) ?? []).toHaveLength(1)
     expect(markup).toContain("text-feature-foreground")
     expect(markup).toContain("col-span-2")
     expect(text(markup)).toContain("Commission earned")

@@ -22,7 +22,7 @@ export function SkeletonRows({ rows = 3, label = "Loading" }: { rows?: number; l
         {label}
       </p>
 
-      <div aria-hidden="true" className="overflow-hidden rounded-lg border border-border bg-background">
+      <div aria-hidden="true" className="overflow-hidden rounded-2xl border border-border bg-background shadow-card">
         <div className="flex items-center gap-4 border-b border-border bg-surface-muted px-3 py-2">
           <span className={`h-3 w-1/4 ${BLOCK}`} />
           <span className={`ml-auto h-3 w-1/6 ${BLOCK}`} />
@@ -53,7 +53,7 @@ export function SkeletonCards({ cards = 3, label = "Loading" }: { cards?: number
         {label}
       </p>
       {Array.from({ length: cards }, (_, index) => (
-        <div key={index} aria-hidden="true" className="rounded-lg border border-border bg-background px-4 py-4">
+        <div key={index} aria-hidden="true" className="rounded-2xl border border-border bg-background px-4 py-4 shadow-card">
           <span className={`block h-3 w-1/2 ${BLOCK}`} />
           <span className={`mt-3 block h-3 w-3/4 ${BLOCK}`} />
           <span className={`mt-2 block h-3 w-1/3 ${BLOCK}`} />
@@ -86,7 +86,7 @@ export function SkeletonKpis({
       </p>
 
       {feature ? (
-        <div aria-hidden="true" className="col-span-2 rounded-lg bg-feature p-5">
+        <div aria-hidden="true" className="col-span-2 rounded-2xl bg-feature-gradient p-5 shadow-card">
           <span className={`block h-3 w-24 ${FEATURE_BLOCK}`} />
           <span className={`mt-3 block h-9 w-40 ${FEATURE_BLOCK}`} />
           <span className={`mt-3 block h-3 w-full ${FEATURE_BLOCK}`} />
@@ -97,7 +97,7 @@ export function SkeletonKpis({
         <div
           key={index}
           aria-hidden="true"
-          className="flex flex-col rounded-lg border border-border bg-background p-4"
+          className="flex flex-col rounded-2xl border border-border bg-background p-4 shadow-card"
         >
           <div className="flex items-start justify-between gap-3">
             <span className={`mt-1 h-3 w-2/3 ${BLOCK}`} />
@@ -113,14 +113,14 @@ export function SkeletonKpis({
 /** The chart card, at the height the chart will be. */
 export function SkeletonChart({ label = "Loading the chart" }: { label?: string }) {
   return (
-    <div aria-busy="true" className="rounded-lg border border-border bg-background p-4 sm:p-5">
+    <div aria-busy="true" className="rounded-2xl border border-border bg-background p-4 shadow-card sm:p-5">
       <p className="sr-only" role="status">
         {label}
       </p>
       <div aria-hidden="true">
-        <span className={`block h-4 w-40 ${BLOCK}`} />
-        <span className={`mt-2 block h-3 w-64 ${BLOCK}`} />
-        <span className={`mt-3 block h-44 w-full sm:h-52 ${BLOCK}`} />
+        <span className={`block h-4 w-40 max-w-full ${BLOCK}`} />
+        <span className={`mt-2 block h-3 w-full max-w-64 ${BLOCK}`} />
+        <span className={`mt-3 block h-52 w-full ${BLOCK}`} />
         <div className="mt-2 flex justify-between">
           <span className={`h-3 w-16 ${BLOCK}`} />
           <span className={`h-3 w-16 ${BLOCK}`} />

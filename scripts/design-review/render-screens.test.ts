@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { createElement, type ReactNode } from "react"
@@ -46,6 +46,9 @@ import type {
 } from "@/lib/affiliate/read-types"
 import { resolveRange } from "@/lib/dates/lagos"
 
+import { reviewAssertionScript } from "./assertions"
+import { copyAssets, fontClass, reviewCss } from "./styles"
+
 // The shell links to every app the account may open, so the public host map has
 // to be present while these pages are rendered.
 for (const [key, value] of Object.entries({
@@ -64,7 +67,6 @@ for (const [key, value] of Object.entries({
 }
 
 const OUTPUT = join(process.cwd(), "docs/design-review/affiliate/html")
-const CSS_DIR = join(process.cwd(), ".next/static/chunks")
 
 const NOW = new Date("2026-11-20T15:23:00.000Z")
 
@@ -321,46 +323,44 @@ function page(app: "affiliate" | "merchant", children: ReactNode): string {
   )
 }
 
+const STYLES = reviewCss()
+const FONT_CLASS = fontClass(STYLES)
+
 function document(title: string, body: string): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="en" class="${FONT_CLASS}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<link rel="stylesheet" href="./app.css">
+<style id="review-style">${STYLES}</style>
+${reviewAssertionScript()}
 </head>
-<body class="bg-background text-brand-ink antialiased">${body}</body>
+<body class="bg-background text-foreground font-sans antialiased">${body}</body>
 </html>`
 }
 
 function writeScreen(name: string, title: string, body: string): void {
   // The shell points at /brand/..., which is a server path. These files are
   // opened straight from disk, so the logo is rewritten to the copy beside them.
-  const html = document(title, body).replaceAll('src="/brand/', 'src="./brand/')
+  const html = document(title, body)
+    .replaceAll('src="/brand/', 'src="./brand/')
+    .replaceAll('src="/images/', 'src="./images/')
 
   writeFileSync(join(OUTPUT, `${name}.html`), html)
 }
 
-/** Every stylesheet the build emitted, in one file the review pages can link. */
-function css(): string {
-  let names: string[] = []
-
-  try {
-    names = readdirSync(CSS_DIR).filter((name) => name.endsWith(".css"))
-  } catch {
-    return ""
-  }
-
-  return names
-    .map((name) => readFileSync(join(CSS_DIR, name), "utf8"))
-    .join("\n")
-}
+/**
+ * Every stylesheet the build emitted, with the self-hosted fonts inlined and the
+ * class that defines --font-inter handed back with it. See ./styles.ts: without
+ * both, the page renders in the browser's default serif and a screenshot of it
+ * would be a lie about the product.
+ */
 
 describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
   it("writes one html file per screen", () => {
     mkdirSync(OUTPUT, { recursive: true })
-    writeFileSync(join(OUTPUT, "app.css"), css())
+    copyAssets(OUTPUT)
 
     writeScreen(
       "overview",
@@ -590,6 +590,10 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       ),
     )
 
-    expect(css().length).toBeGreaterThan(1000)
+    // The stylesheet is the build's own, with the fonts inlined: a page that
+    // renders without it would look nothing like the product.
+    expect(STYLES.length).toBeGreaterThan(1000)
+    expect(STYLES).toContain("@font-face")
+    expect(FONT_CLASS).not.toBe("")
   })
 })

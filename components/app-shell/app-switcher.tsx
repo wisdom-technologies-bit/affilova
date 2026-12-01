@@ -17,6 +17,11 @@ import {
 
 // Links to the other apps this account may open. The list is built on the
 // server, where the roles are known, and each link points at that app's host.
+//
+// It sits at the bottom of the sidebar, inside a quiet tinted panel, so it reads
+// as a different kind of object from the section list above it. The trigger is
+// full width there, which is why it carries its own alignment rather than
+// depending on the panel.
 
 export type SwitcherApp = {
   key: string
@@ -34,15 +39,15 @@ export function AppSwitcher({ apps }: { apps: readonly SwitcherApp[] }) {
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="h-control-md gap-2 px-3"
+          className="h-control-md w-full justify-between rounded-control px-2 text-text-muted hover:bg-background hover:text-foreground"
         >
-          Apps
+          <span className="text-small font-medium">Switch app</span>
           <CaretDown className="h-4 w-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="start" side="top" className="w-56">
         <DropdownMenuLabel>Other apps</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {apps.map((app) => (

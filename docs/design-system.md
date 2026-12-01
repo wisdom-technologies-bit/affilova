@@ -1,16 +1,21 @@
 # The Affilova design system
 
 Affilova is calm financial software for people who sell and promote digital
-products in Nigeria. The interface should read as trustworthy, precise and quiet:
-a product built by people who count money for a living.
+products in Nigeria. The interface should read as trustworthy, precise and
+polished: a product built by people who count money for a living, and who also
+know what good software looks like in 2026.
 
 The bar is not the crowded look of affiliate and marketing sites. Saturated
-gradient washes, stock photographs of cash, emoji, giant unverifiable claims and
+rainbow gradients, stock photographs of cash, emoji, giant unverifiable claims and
 grids of generic icons all say "we are selling you something". This product says
-"here is your money, here is what happened to it".
+"here is your money, here is what happened to it", and says it in a page worth
+looking at.
 
-What we use instead: restraint, a strong typographic hierarchy, generous but
-disciplined spacing, the real product UI, and specific copy.
+What we use: a strong typographic hierarchy, generous but disciplined spacing, the
+real product UI, specific copy, and a small, named set of surfaces that carry
+depth and warmth: three gradients, two shadows, five tints, sixteen-pixel cards.
+Those are tokens, not habits. A component reaches for `bg-feature-gradient` or
+`shadow-card`; it never writes a gradient or a shadow of its own.
 
 - Tokens: `app/globals.css`, `tailwind.config.ts`, and `lib/design/tokens.ts` for
   the same palette as data.
@@ -23,13 +28,16 @@ disciplined spacing, the real product UI, and specific copy.
 
 ## 1. Principles
 
-**Restraint over decoration.** A page is type, space and a 1px rule. If a border,
-a shadow or a colour is not carrying information, it is removed. There is exactly
-one shadow in the system and it belongs to an overlay that floats above the page.
+**Depth with a purpose.** A card sits on the page rather than being drawn on it:
+a 1px border, a 16px corner and one soft shadow. A card that is clickable lifts
+2px on hover and steps its shadow up, and both of those are removed under
+`prefers-reduced-motion`. Depth is a token (`shadow-card`, `shadow-overlay`), never
+a number typed into a component. Decoration that carries nothing is still removed.
 
-**Hierarchy from type, not from colour.** Size, weight and space decide what a
-person reads first. Green is an accent: the primary action, the active state, the
-logo. It is never a background wash.
+**Colour with a job, and never alone.** Size, weight and space decide what a person
+reads first. Green is the accent: the primary action, the active state, the logo,
+the one feature surface. A tint is the second signal after the word, never the
+only one, and every tint pair is measured at 4.5:1.
 
 **Real product, real numbers.** Show the table, the amount, the status. A number
 on a screen is a number the product measured, with its range and its unit.
@@ -47,13 +55,14 @@ Destructive actions are the only thing allowed to raise their voice.
 
 Each of these is a reason to send a change back.
 
-1. **No gradients.** Not linear, not radial, not a gradient text fill, not a
-   gradient hover overlay. `components/ds/tokens-only.test.ts` fails the build on
-   `linear-gradient`, `radial-gradient`, `conic-gradient` and `bg-gradient-*`.
-   Two flat things are **not** gradients and are allowed: a panel filled with one
-   flat tint (`bg-surface-subtle`, `bg-tint-neutral-bg`), and a flat tint at 10
-   to 12 percent under a chart line. Both are one colour at one alpha. A fade
-   between two colours is a gradient, whatever it is called.
+1. **No gradient written outside the token files.** Three gradients exist, they
+   are named in `app/globals.css` and `lib/design/tokens.ts`, and a component uses
+   the class: `bg-feature-gradient`, `bg-wash-gradient`, `bg-chart-fill-gradient`.
+   `components/ds/tokens-only.test.ts` fails the build on a `linear-gradient`,
+   `radial-gradient` or `conic-gradient` written anywhere else. What is still
+   never allowed, token or not: a gradient used as text fill, a rainbow or
+   multi-hue gradient, an animated gradient, and a gradient on a control's hover
+   state. A gradient is a surface, and it never moves.
 2. **Photography is allowed, under a rule.** Real people at real work, in neutral
    settings, licensed from Unsplash. Never money: no fanned cash, no handshakes,
    no people pointing at laptops. A photograph is never presented as a customer
@@ -69,9 +78,14 @@ Each of these is a reason to send a change back.
 6. **No all-caps headings.** Column headers and labels are sentence case too.
 7. **No giant superlatives.** No "the best", "the fastest", "the only platform
    you will ever need".
-8. **No shadow on a card.** A card is a 1px border on white.
+8. **No shadow outside the two tokens.** A card gets `shadow-card` and keeps its
+   1px border, so its edge survives greyscale and a projector. An overlay gets
+   `shadow-overlay`. `shadow-card-hover` is the step up under a pointer. A
+   `shadow-md`, a `drop-shadow-*` or a hand-written `box-shadow` is a build
+   failure. An icon never carries a shadow.
 9. **No decorative illustration or glow.** No blurred colour blobs behind a hero,
-   no drop shadows on icons.
+   no glow rings, no noise textures, no "aurora" backgrounds. Depth comes from the
+   two shadow tokens, not from light effects.
 10. **No colour-only meaning.** A status, an alert or a trend always carries a
     word and, where it helps, an icon.
 
@@ -145,13 +159,20 @@ is still drawn with a word and an icon, so the colour is the third signal.
 | Amber | `#6E4400` | `#FDF3DA` | 7.63:1 |
 | Blue | `#17457C` | `#E7EFFA` | 8.32:1 |
 | Violet | `#4A2C7A` | `#F0EBFA` | 9.30:1 |
+| Rose | `#8A1B36` | `#FDECF0` | 8.42:1 |
 | Neutral | `#3F463F` | `#F1F3F1` | 8.72:1 |
 
 Tailwind utilities: `bg-tint-green-bg`, `text-tint-green-fg`, and the same for
-`amber`, `blue`, `violet` and `neutral`. `bg-tint-neutral-bg` is the quiet row
-background: a row that is not selected and not hovered. `danger` keeps the
-semantic danger pair rather than a sixth tint, because red is the one colour the
-product reserves for something that failed.
+`amber`, `blue`, `violet`, `rose` and `neutral`. `bg-tint-neutral-bg` is the quiet
+row background: a row that is not selected and not hovered, and the panel at the
+foot of the sidebar that holds the app switcher. `danger` keeps the semantic
+danger pair rather than a sixth tint, because red is the one colour the product
+reserves for something that failed.
+
+The tints have a second use now: a KPI card's icon disc. The disc is a 36px
+circle of the tint surface with the tint foreground inside it, one tint per card
+across the row (green, blue, violet, amber, rose). It is the second signal after
+the card's label, never the first, and the label is never replaced by the icon.
 
 ### The feature surface
 
@@ -163,9 +184,16 @@ One dark card, at most once per page, for the number the page is about.
 | `--feature-foreground` | `#FFFFFF` | The label and the number on it. 12.00:1. |
 | `--feature-foreground-muted` | `#C7D9CD` | The one definition line under the number. 8.14:1. |
 
-Tailwind utilities: `bg-feature`, `text-feature-foreground`,
-`text-feature-foreground-muted`. There is one of these per page and never a
-second: a page with two dark cards has no focal point.
+Tailwind utilities: `text-feature-foreground`, `text-feature-foreground-muted`,
+and `bg-feature` for a flat fill. A feature surface is painted with
+`bg-feature-gradient` (below), which starts at brand-900 and lifts to brand-800 at
+the far corner: one hue, two steps, no third colour. The contrast pairs above are
+measured against brand-900, which is the darkest end, so every word on the card
+clears 4.5:1 wherever it sits.
+
+There is one of these per page and never a second: a page with two dark cards has
+no focal point. The one exception is the auth panel, which is a whole panel rather
+than a card, and which is the only other place the dark green appears.
 
 ### Charts
 
@@ -183,6 +211,22 @@ dash pattern:
 Two series are never told apart by hue alone: a line carries its dash pattern and
 its marker, and every chart has a legend in words plus a text alternative with the
 numbers.
+
+The fill under a line is `bg-chart-fill-gradient` (brand-600 at 28 percent fading
+to zero at the baseline) and it is drawn from the token, including inside an SVG:
+`components/affiliate/clicks-chart.tsx` builds its `<linearGradient>` stops from
+`GRADIENT.chartFill.stops`, so the picture and the CSS cannot drift.
+
+Every chart in a dashboard is a `ChartFrame` and carries all five of these:
+
+1. a title, drawn as the panel's `h3`;
+2. one sentence of subtitle saying what it shows;
+3. an `aria-label` on the plot that states the total and the busiest day, so the
+   shape is never the only place a number lives;
+4. a **View as table** disclosure holding the same numbers in a real `<table>`
+   with a caption and scoped headers, reachable by keyboard and by a screen
+   reader without a hover;
+5. the same height in the loading, loaded and empty states, so nothing shifts.
 
 ### Type
 
@@ -209,9 +253,18 @@ every KPI value and every `Money`.
 - Spacing is a 4px base: `xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 24`, `2xl 32`,
   `3xl 48`, `4xl 64`. Control heights are `control-sm 36`, `control-md 44`,
   `control-lg 52`.
-- Radii: `sm 6`, `md 8`, `lg 12`, `xl 16`. A pill is reserved for a status; an
-  avatar is the only circle.
-- One shadow: `shadow-overlay`, for dialogs, sheets, popovers and menus only.
+- Radii: `sm 6`, `md 8`, `lg 12`, `xl 16`, `control 10`. A card is `rounded-2xl`
+  (16px). A button and an input are `rounded-control` (10px). A chip is a pill
+  (`rounded-full`). A pill is a chip or a segmented control, not a card; a circle
+  is an avatar, an icon disc or a donut.
+- Two shadows and one step: `shadow-card` (a very low-opacity ink under a large
+  blur; the card keeps its 1px border), `shadow-card-hover` (the step up when a
+  clickable card lifts 2px under a pointer, removed under reduced motion) and
+  `shadow-overlay` (dialogs, sheets, popovers, menus, tooltips).
+- Three gradients, named: `bg-feature-gradient` (brand-900 to brand-800 at 135
+  degrees), `bg-wash-gradient` (brand-50 to background at 180 degrees) and
+  `bg-chart-fill-gradient` (brand-600 at 28 percent to zero at 180 degrees). A
+  component never writes a gradient.
 - Motion: 150ms, `cubic-bezier(0, 0, 0.2, 1)`, colour and transform only. Under
   `prefers-reduced-motion: reduce` transitions and animations are removed, not
   shortened.
@@ -219,6 +272,31 @@ every KPI value and every `Money`.
   is centred above 1440px and fills the column below it.
 - The shared shell: a 264px sidebar and a 64px topbar from 1024px up
   (`w-sidebar`, `h-topbar`).
+
+### Gradients and shadows
+
+The full set, with the reason each one exists. All five are declared once in
+`app/globals.css`, recorded as data in `lib/design/tokens.ts`, and used through a
+Tailwind class.
+
+| Token | Class | What it is | Where it is used |
+| --- | --- | --- | --- |
+| `--gradient-feature` | `bg-feature-gradient` | brand-900 to brand-800, 135deg | The feature KPI card, the active sidebar pill, the auth panel. |
+| `--gradient-wash` | `bg-wash-gradient` | brand-50 to background, 180deg | The soft tint behind a quiet panel: the overview empty state. |
+| `--gradient-chart-fill` | `bg-chart-fill-gradient` | brand-600 at 28 percent to 0, 180deg | The fill under the clicks line. |
+| `--shadow-card` | `shadow-card` | ink at 6 percent, 24px blur | Every card on a dashboard. |
+| `--shadow-card-hover` | `shadow-card-hover` | the same, one step up | A clickable card under a pointer, lifted 2px. |
+| `--shadow-overlay` | `shadow-overlay` | ink at 18 percent, 32px blur | A dialog, sheet, popover, menu, tooltip or popover panel. |
+
+Rules that come with them:
+
+- A gradient is a surface. It is never a text fill, never on a control's hover,
+  never animated, and never more than one hue.
+- A card with a shadow keeps its 1px border.
+- The hover lift is `transition-transform` plus the shadow step, and
+  `prefers-reduced-motion` removes both.
+- A gradient never sits behind body copy. The one exception is the auth panel,
+  whose text is measured against the darkest stop.
 
 ### The shadcn mapping
 
@@ -263,14 +341,19 @@ quote, role or rating is ever attached to one.
 
 - Decorative photographs carry `alt=""`. A photograph never carries information a
   person needs, so it is never the only place a fact lives.
-- At most two photographs in the auth panel. At most one photograph above the
-  fold inside the app.
+- **At most three photographs on a page.** Two in the auth panel (an arch and an
+  overlapping cut-out), one inside the app, where it is doing work: the overview's
+  empty state.
 - Each file is at most 200 KB. `components/ds/imagery.test.ts` checks every file
   in `public/images/photography/`, and checks that every image in rendered output
   carries an `alt` attribute.
-- Shown with `object-cover` in a `rounded-xl` or pill frame, with a 1px border or
-  no border at all. No overlay, no gradient, no filter, no duotone.
-- Never behind text: the copy sits beside the photograph, not on it.
+- Shown with `object-cover` in any rounded frame: `rounded-2xl`, a pill, an arch
+  (`rounded-t-full rounded-b-2xl`), or a ring. A soft shadow
+  (`shadow-overlay`) and a 1px or 4px ring in the panel colour are allowed, and
+  are what makes an overlap read as a composition rather than two rectangles.
+- **No text over a photograph, with one exception:** a small flat chip (one
+  colour, one alpha, no gradient, 12px text) may sit on it if it names the thing
+  in the picture. No headline, no quote, no caption block, no gradient scrim.
 - Loaded lazily, and never requested on a phone. A photograph is the first thing
   to go when a connection is slow.
 
@@ -292,14 +375,16 @@ The approved files, their photographers and their addresses are in
   control.
 - `Checkbox`, `RadioGroup`, `Switch`: an 18px control (a switch is a track and a
   thumb), a 3:1 edge, and a state that changes shape as well as colour.
-- `Tabs`: a muted track, a white active tab, no shadow.
+- `Tabs`: a muted track, a white active tab, and `shadow-card` on the active tab,
+  which is the same depth language as a card.
 - `Dialog`, `Sheet`, `Popover`, `DropdownMenu`, `Tooltip`, `AlertDialog`: the only
   surfaces with a shadow. Overlay is the ink at 40%.
 - `Badge`: a quiet label in a rounded rectangle. A status is a `StatusBadge`, not
   a `Badge`.
 - `Table`: a 40px header on `surface-subtle`, 1px row rules, sentence-case
   headers.
-- `Card`: a 1px border, no shadow.
+- `Card`: a 1px border, `rounded-2xl`, `shadow-card`. A clickable card adds
+  `shadow-card-hover` and a 2px lift on hover, under `motion-safe` only.
 - `Alert`: `default` and `destructive` in the semantic tokens.
 - `Skeleton`: `surface-muted`, `animate-pulse`, hidden from screen readers.
 - `Sonner`: the toast surface is the card surface with the overlay shadow.
@@ -392,7 +477,9 @@ same props.
 | --- | --- |
 | `lib/design/contrast.test.ts` | The palette in the CSS equals the palette in the tokens; every pair reaches its minimum; the dark block stays off. |
 | `components/ds/design-system.test.ts` | One `h1`; a status carries a word and an icon; the table has a phone shape; the confirmation is locked until the word is typed. |
-| `components/ds/tokens-only.test.ts` | No hard-coded hex in a component; no gradient; no emoji in rendered copy. |
+| `components/ds/tokens-only.test.ts` | No hard-coded hex in a component; no gradient outside `app/globals.css` and `lib/design/tokens.ts`; no shadow outside the three shadow tokens; no emoji in rendered copy. |
+| `components/affiliate/charts.test.ts` | Every chart has an accessible name and a real table of the same numbers; the balance ring writes both amounts as text; the KPI grid has no empty cell for seven cards or eight. |
+| `lib/design/contrast.test.ts` | Every colour pair at 4.5:1 (3:1 for a control edge and a focus ring); every gradient in the CSS matches its token, stop for stop; every shadow and radius is a Tailwind utility. |
 | `components/ds/imagery.test.ts` | Every rendered image carries an `alt` attribute, and every file in `public/images/photography/` is at most 200 KB. |
 
 The style guide at `/design` shows every token with its measured ratio, every

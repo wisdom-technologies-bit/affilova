@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { SignOut } from "@/components/ds/icons"
+import { CaretDown, SignOut } from "@/components/ds/icons"
 
 import { signOutAction } from "@/app/auth/actions"
 import { Badge } from "@/components/ui/badge"
@@ -38,7 +38,16 @@ function initials(summary: AccountSummary): string {
   return letters === "" ? "?" : letters
 }
 
-export function UserMenu({ user, className }: { user: AccountSummary; className?: string }) {
+export function UserMenu({
+  user,
+  className,
+  showCaret = false,
+}: {
+  user: AccountSummary
+  className?: string
+  /** Draws the caret that says "this opens a menu". Set in the topbar. */
+  showCaret?: boolean
+}) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
 
@@ -61,7 +70,7 @@ export function UserMenu({ user, className }: { user: AccountSummary; className?
         <button
           type="button"
           className={cn(
-            "focus-ring flex min-h-control-md items-center gap-2 rounded-lg border border-border bg-background px-2 text-left transition-colors duration-150 hover:bg-surface-muted",
+            "focus-ring flex min-h-control-md items-center gap-2 rounded-control border border-border bg-background px-2 text-left transition-colors duration-150 hover:bg-surface-muted",
             className,
           )}
         >
@@ -74,6 +83,9 @@ export function UserMenu({ user, className }: { user: AccountSummary; className?
           <span className="hidden max-w-32 truncate text-dense font-medium text-foreground sm:inline">
             {name}
           </span>
+          {showCaret ? (
+            <CaretDown className="h-4 w-4 shrink-0 text-text-subtle" aria-hidden="true" />
+          ) : null}
           <span className="sr-only">Open account menu</span>
         </button>
       </DropdownMenuTrigger>

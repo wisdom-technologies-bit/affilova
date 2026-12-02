@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { affiliateErrorMessage, AFFILIATE_GENERIC_ERROR } from "@/lib/affiliate/errors"
 import { shortLinkUrl } from "@/lib/affiliate/links"
+import { productCoverUrl } from "@/lib/affiliate/media"
 import { generateQrSvg } from "@/lib/affiliate/qr"
 import type {
   ActionResult,
@@ -22,6 +23,7 @@ import type {
   Page,
   VendorAffiliateRow,
 } from "@/lib/affiliate/read-types"
+import { getCloudinaryEnv } from "@/lib/env"
 import { can, type Action } from "@/lib/identity/permissions"
 import { getAuthUser, getUserRoles, type AppRole } from "@/lib/identity/session"
 import { logger } from "@/lib/logger"
@@ -481,6 +483,22 @@ export async function getDailySeriesAction(input: unknown): Promise<ActionResult
   return { ok: true, data: points }
 }
 
+/**
+ * The Cloudinary cloud name, or null when this deployment has none.
+ *
+ * Read exactly the way the marketplace page reads it, and for the same reason: a
+ * screen has to render without a Cloudinary account, and a cover that cannot be
+ * addressed is a cover the row does not draw. A missing or half-filled env is not
+ * an error the person reading their links should see.
+ */
+function cloudNameOrNull(): string | null {
+  try {
+    return getCloudinaryEnv().CLOUDINARY_CLOUD_NAME
+  } catch {
+    return null
+  }
+}
+
 const linkStatsSchema = dayRangeSchema.extend({
   limit: limitSchema,
   cursor: cursorSchema,
@@ -523,6 +541,7 @@ export async function getLinkStatsAction(input: unknown): Promise<ActionResult<P
   }
 
   const page = asRecord(result.data)
+  const cloudName = cloudNameOrNull()
   const items: LinkStat[] = []
 
   for (const raw of asArray(page?.items)) {
@@ -544,6 +563,7 @@ export async function getLinkStatsAction(input: unknown): Promise<ActionResult<P
       alias: toTextOrNull(row.alias),
       label: toTextOrNull(row.label),
       productTitle: toText(row.product_title),
+      coverUrl: productCoverUrl(toTextOrNull(row.cover_public_id), cloudName),
       status: toLinkStatus(row.status),
       clicks: toInteger(row.clicks),
       uniqueClicks: toInteger(row.unique_clicks),

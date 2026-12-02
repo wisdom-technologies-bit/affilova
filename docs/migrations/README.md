@@ -785,6 +785,39 @@ The commented block at the end of the migration drops the table, the six
 functions and the `app_migrations` row. Setting changes already made stay: they
 are rows in `settings`, `settings_history` and `audit_log`.
 
+## The link cover migration (20261202000100_affiliate_link_stats_cover)
+
+One key on one function. `public.affiliate_link_stats` is what the My links screen
+reads, and its items now carry `cover_public_id` so a row can draw the product's
+cover as a 56px thumbnail. Nothing else about it changes: the same filters, the
+same ordering, the same keyset cursor, the same limit cap, the same words it
+raises, and the same privileges (revoked from `public`, `anon` and `authenticated`,
+granted to `service_role`).
+
+It is a migration rather than an application change because a function's returned
+JSON shape is fixed by its body, and there is no view or column to alter.
+
+### Run it
+
+Run `supabase/migrations/20261202000100_affiliate_link_stats_cover.sql` in the SQL
+Editor. It is safe to run twice: the body is a `CREATE OR REPLACE`, the privileges
+are restated, and the `app_migrations` row is inserted `ON CONFLICT DO NOTHING`.
+
+### How to check it worked
+
+Run `supabase/verify/20261202000100_affiliate_link_stats_cover_verify.sql`. Every
+row must show `ok = t`. The behaviour (the ten old keys with identical values, the
+new key, the cover image chosen over the product's other images, null when there
+is none, the keyset walk, the guards, the privileges and the rollback) is covered
+by `supabase/tests/affiliate_link_stats_cover_test.sh`, which needs a throwaway
+local database.
+
+### Rollback
+
+The commented block at the end of the migration restores the previous body exactly,
+which returns the ten keys it returned before and no `cover_public_id`, then
+removes the `app_migrations` row.
+
 ## Never run SQL on production first
 
 Run every migration on **staging** and confirm every verification check is `t`

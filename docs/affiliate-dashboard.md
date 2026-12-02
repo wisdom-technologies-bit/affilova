@@ -68,6 +68,32 @@ The QR code is made by a server action (`getLinkQrAction`) for a link the caller
 owns. There is no public QR route, and the SVG is checked before it is rendered
 inline.
 
+### The cover on a my-links row
+
+A row on My links draws the product's cover as a 56px rounded thumbnail. The
+cover is the `product_images` row with `is_cover` set, and it reaches the screen
+in two steps:
+
+1. `public.affiliate_link_stats` returns `cover_public_id` for each item, from the
+   same sub-select `affiliate_marketplace` uses. Migration
+   `20261202000100_affiliate_link_stats_cover` added that one key; nothing else
+   about the function changed (same filters, ordering, cursor, cap and privileges).
+2. `getLinkStatsAction` turns the public id into a URL with
+   `productCoverUrl()` from `lib/affiliate/media.ts`, the same helper and the same
+   fixed transformation the marketplace grid uses. The row receives a string it can
+   put in `src` and never sees a public id or the cloud name.
+
+The result is `coverUrl: string | null`. Null is an ordinary answer, not a
+failure: a product with no cover image, a deployment with no Cloudinary account,
+or a public id that fails the check in `media.ts` (a scheme, a query, a
+transformation of its own) all give null, and the row draws the designed 56px
+block with the package mark instead. The row does not move between the two
+states, because both are the same 56px box.
+
+The screenshot fixtures in `scripts/design-review/render-screens.test.ts` hold the
+repository's own photographs rather than Cloudinary URLs, so the design-review
+pages render offline.
+
 ## Reading safely
 
 `lib/affiliate/read-actions.ts` follows the same order for every call: who is
@@ -116,3 +142,8 @@ one.
 - `app/join/join-page.test.ts`: signed out, wrong role, accepted, failed.
 - `supabase/tests/affiliate_read_models_test.sh`: the SQL itself, against a
   throwaway database, with 100000 clicks for the index check.
+- `supabase/tests/affiliate_link_stats_cover_test.sh`: the one key migration
+  `20261202000100` adds, against a throwaway database: every old key and value
+  compared string for string against the rolled-back function, the cover image
+  chosen over the other images, null for a product with none, the keyset walk with
+  covers, the guards, the privileges, and the rollback restoring the old shape.

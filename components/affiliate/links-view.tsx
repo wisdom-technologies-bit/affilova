@@ -26,10 +26,15 @@ import { formatNaira } from "@/lib/catalog/money"
 // The row actions are the same actions as before, as 44px icon buttons with
 // their own accessible names.
 //
-// The read returns no cover for a link, so every row draws the designed block
-// rather than a thumbnail: nothing here invents a picture the data does not have.
-// The list is also paginated (20 at a time), so the page cannot total these rows
-// and shows no totals strip.
+// The thumbnail is the product's cover at 56px, rounded to the card's corner. The
+// URL is built on the server (lib/affiliate/media.ts), so this file never assembles
+// one and never sees a public id. When the product has no cover, or the deployment
+// has no Cloudinary account, the row draws the designed block instead: the same
+// 56px box, so the row does not move, with the package mark the product's own
+// category is not drawn as here. Nothing invents a picture the data does not have.
+//
+// The list is paginated (20 at a time), so the page cannot total these rows and
+// shows no totals strip.
 
 function shortUrlFor(link: LinkStat): string {
   return shortLinkUrl(link.alias ?? link.code)
@@ -61,12 +66,24 @@ function LinkRow({ link }: { link: LinkStat }) {
     <li className="min-w-0 rounded-2xl border border-border bg-background shadow-card">
       <div className="flex flex-col gap-4 p-4 md:flex-row md:items-start md:gap-6">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-tint-neutral-bg text-tint-neutral-fg"
-          >
-            <Package size="lg" />
-          </span>
+          {link.coverUrl === null ? (
+            <span
+              aria-hidden="true"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-tint-neutral-bg text-tint-neutral-fg"
+            >
+              <Package size="lg" />
+            </span>
+          ) : (
+            <img
+              src={link.coverUrl}
+              alt=""
+              width={56}
+              height={56}
+              loading="lazy"
+              decoding="async"
+              className="h-14 w-14 shrink-0 rounded-xl object-cover"
+            />
+          )}
 
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-dense font-medium text-foreground" title={link.productTitle}>

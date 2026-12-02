@@ -81,6 +81,7 @@ const LINK: LinkStat = {
   alias: "focus-newsletter",
   label: "Instagram story",
   productTitle: "The Calm Notebook",
+  coverUrl: null,
   status: "active",
   clicks: 812,
   uniqueClicks: 590,
@@ -441,7 +442,7 @@ describe("my links", () => {
     expect(words).toContain("₦12,600")
   })
 
-  it("draws the designed block where a cover would be, because the read has none", () => {
+  it("draws the designed block when the product has no cover", () => {
     const markup = html(
       createElement(LinksView, {
         initialError: null,
@@ -453,6 +454,57 @@ describe("my links", () => {
 
     expect(markup).not.toContain("<img")
     expect(markup).toContain("h-14 w-14")
+  })
+
+  it("draws the product's cover as a 56px rounded thumbnail", () => {
+    const coverUrl =
+      "https://res.cloudinary.com/demo-cloud/image/upload/c_fill,w_400,h_300,f_auto,q_auto/affilova/products/cover-a"
+
+    const markup = html(
+      createElement(LinksView, {
+        initialError: null,
+        from: "2026-11-14",
+        to: "2026-11-20",
+        initialPage: { items: [{ ...LINK, coverUrl }], nextCursor: null },
+      }),
+    )
+
+    const images = [...markup.matchAll(/<img\b[^>]*>/g)].map((match) => match[0])
+
+    expect(images).toHaveLength(1)
+    expect(images[0]).toContain(`src="${coverUrl}"`)
+    // Decorative: the row's heading already names the product.
+    expect(images[0]).toContain('alt=""')
+    expect(images[0]).toContain('width="56"')
+    expect(images[0]).toContain('height="56"')
+    expect(images[0]).toContain("h-14 w-14")
+    expect(images[0]).toContain("rounded-xl")
+    expect(images[0]).toContain("object-cover")
+    expect(images[0]).toContain('loading="lazy"')
+  })
+
+  it("keeps the row in place when a cover arrives, because the block is the same 56px", () => {
+    const withCover = html(
+      createElement(LinksView, {
+        initialError: null,
+        from: "2026-11-14",
+        to: "2026-11-20",
+        initialPage: { items: [{ ...LINK, coverUrl: "https://res.cloudinary.com/c/x.jpg" }], nextCursor: null },
+      }),
+    )
+    const withoutCover = html(
+      createElement(LinksView, {
+        initialError: null,
+        from: "2026-11-14",
+        to: "2026-11-20",
+        initialPage: { items: [LINK], nextCursor: null },
+      }),
+    )
+
+    expect(withCover).toContain("h-14 w-14")
+    expect(withoutCover).toContain("h-14 w-14")
+    expect(withCover).toContain("rounded-xl")
+    expect(withoutCover).toContain("rounded-xl")
   })
 
   it("shows no totals strip, because the list is a page of links", () => {

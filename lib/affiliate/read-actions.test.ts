@@ -132,7 +132,24 @@ beforeEach(() => {
   })) {
     process.env[key] = value
   }
+
+  setCloudinary(null)
 })
+
+/** Point the read at a Cloudinary account, or at none. */
+function setCloudinary(cloudName: string | null): void {
+  if (cloudName === null) {
+    delete process.env.CLOUDINARY_CLOUD_NAME
+    delete process.env.CLOUDINARY_API_KEY
+    delete process.env.CLOUDINARY_API_SECRET
+
+    return
+  }
+
+  process.env.CLOUDINARY_CLOUD_NAME = cloudName
+  process.env.CLOUDINARY_API_KEY = "key"
+  process.env.CLOUDINARY_API_SECRET = "secret"
+}
 
 describe("who is calling", () => {
   it("refuses a signed-out caller before reading anything", async () => {
@@ -413,6 +430,7 @@ describe("reading the numbers", () => {
           alias: null,
           label: "Story",
           product_title: "Calm notebook",
+          cover_public_id: null,
           status: "active",
           clicks: 5,
           unique_clicks: 4,
@@ -431,12 +449,103 @@ describe("reading the numbers", () => {
       alias: null,
       label: "Story",
       productTitle: "Calm notebook",
+      coverUrl: null,
       status: "active",
       clicks: 5,
       uniqueClicks: 4,
       orders: 1,
       commissionKobo: 1500,
     })
+  })
+
+  it("turns the cover public id into the same URL the marketplace draws", async () => {
+    setCloudinary("demo-cloud")
+    state.rpcData = {
+      items: [
+        {
+          link_id: "55555555-5555-4555-8555-555555555555",
+          code: "abc123",
+          alias: null,
+          label: "Story",
+          product_title: "Calm notebook",
+          cover_public_id: "affilova/products/cover-a",
+          status: "active",
+          clicks: 5,
+          unique_clicks: 4,
+          orders: 1,
+          commission_kobo: 1500,
+        },
+      ],
+      next_cursor: null,
+    }
+
+    const result = await getLinkStatsAction({ from: "2026-11-01", to: "2026-11-20" })
+
+    expect(result.ok && result.data.items[0].coverUrl).toBe(
+      "https://res.cloudinary.com/demo-cloud/image/upload/c_fill,w_400,h_300,f_auto,q_auto/affilova/products/cover-a",
+    )
+  })
+
+  it("gives a product with no cover no cover URL", async () => {
+    setCloudinary("demo-cloud")
+    state.rpcData = {
+      items: [
+        {
+          link_id: "55555555-5555-4555-8555-555555555555",
+          code: "abc123",
+          product_title: "Calm notebook",
+          cover_public_id: null,
+        },
+      ],
+      next_cursor: null,
+    }
+
+    const result = await getLinkStatsAction({ from: "2026-11-01", to: "2026-11-20" })
+
+    expect(result.ok && result.data.items[0].coverUrl).toBeNull()
+  })
+
+  it("refuses a public id that could carry its own transformation or scheme", async () => {
+    setCloudinary("demo-cloud")
+    state.rpcData = {
+      items: [
+        {
+          link_id: "55555555-5555-4555-8555-555555555555",
+          code: "abc123",
+          product_title: "Calm notebook",
+          cover_public_id: "javascript:alert(1)",
+        },
+        {
+          link_id: "55555555-5555-4555-8555-555555555556",
+          code: "abc124",
+          product_title: "Second notebook",
+          cover_public_id: "products/cover.jpg?w=9000",
+        },
+      ],
+      next_cursor: null,
+    }
+
+    const result = await getLinkStatsAction({ from: "2026-11-01", to: "2026-11-20" })
+
+    expect(result.ok && result.data.items.map((item) => item.coverUrl)).toEqual([null, null])
+  })
+
+  it("gives every link no cover URL when the deployment has no Cloudinary account", async () => {
+    state.rpcData = {
+      items: [
+        {
+          link_id: "55555555-5555-4555-8555-555555555555",
+          code: "abc123",
+          product_title: "Calm notebook",
+          cover_public_id: "affilova/products/cover-a",
+        },
+      ],
+      next_cursor: null,
+    }
+
+    const result = await getLinkStatsAction({ from: "2026-11-01", to: "2026-11-20" })
+
+    expect(result.ok && result.data.items[0].coverUrl).toBeNull()
   })
 
   it("passes the dimension through to the breakdown", async () => {

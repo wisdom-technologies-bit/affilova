@@ -15,7 +15,7 @@ export interface LegalConfig {
 
 export const LEGAL: LegalConfig = {
   entityName: "WISDOM TECHNOLOGIES LIMITED",
-  registeredAddress: "",
+  registeredAddress: "No.3 Chief Sir Sam Okereke Street, Umudike, Abia State",
   registrationNumber: "RC 9107303",
   contactPath: "/contact",
   dataProtectionContact: "Data Protection Officer, hello@affilova.com",

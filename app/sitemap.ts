@@ -8,6 +8,9 @@ import { marketplaceSitemapEntries } from "@/lib/marketplace/sitemap"
 const PUBLIC_STATIC_ROUTES = [
   "/",
   "/how-it-works",
+  "/pricing",
+  "/for-vendors",
+  "/for-affiliates",
   "/about",
   "/contact",
   "/marketplace",

@@ -22,6 +22,18 @@ const GROUPING = /^\d{1,3}(?:,\d{3})*$/
  * {@link MAX_NAIRA}.
  */
 export function nairaToKobo(input: string): number | null {
+  return parseNairaToKobo(input, MAX_NAIRA)
+}
+
+/**
+ * The same parser with the ceiling passed in.
+ *
+ * A price stops at {@link MAX_NAIRA} because the catalog does, but a withdrawal
+ * is not a price and may be larger, so the ceiling is a parameter. It exists so
+ * both callers share one set of rules about what a number looks like, and so a
+ * value above the ceiling is refused rather than silently becoming a float.
+ */
+export function parseNairaToKobo(input: string, maxNaira: number): number | null {
   const trimmed = input.trim()
 
   if (trimmed === "") {
@@ -49,7 +61,7 @@ export function nairaToKobo(input: string): number | null {
   // as 0.5 of anything.
   const kobo = Number(digits) * KAIRO_PER_NAIRA + Number(fraction.padEnd(2, "0"))
 
-  if (!Number.isSafeInteger(kobo) || kobo <= 0 || kobo > MAX_NAIRA * KAIRO_PER_NAIRA) {
+  if (!Number.isSafeInteger(kobo) || kobo <= 0 || kobo > maxNaira * KAIRO_PER_NAIRA) {
     return null
   }
 

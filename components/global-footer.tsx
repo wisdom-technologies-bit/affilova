@@ -14,6 +14,9 @@ export default function GlobalFooter({ className = "" }: FooterProps) {
     platform: [
       { name: "Marketplace", href: "/marketplace" },
       { name: "How It Works", href: "/how-it-works" },
+      { name: "Pricing", href: "/pricing" },
+      { name: "For Vendors", href: "/for-vendors" },
+      { name: "For Affiliates", href: "/for-affiliates" },
       { name: "About", href: "/about" },
       { name: "Contact", href: "/contact" },
     ],

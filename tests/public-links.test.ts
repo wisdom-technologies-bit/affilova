@@ -4,6 +4,9 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
+import ForAffiliatesPage from "../app/for-affiliates/page"
+import ForVendorsPage from "../app/for-vendors/page"
+import PricingPage from "../app/pricing/page"
 import GlobalFooter from "../components/global-footer"
 import { LegalHeader } from "../components/legal/legal-header"
 import ContactPage from "../app/contact/page"
@@ -54,6 +57,9 @@ describe("public header and footer links", () => {
     { name: "footer", html: () => renderToStaticMarkup(createElement(GlobalFooter)) },
     { name: "legal header", html: () => renderToStaticMarkup(createElement(LegalHeader, {})) },
     { name: "contact page", html: () => renderToStaticMarkup(createElement(ContactPage)) },
+    { name: "pricing page", html: () => renderToStaticMarkup(createElement(PricingPage)) },
+    { name: "for vendors page", html: () => renderToStaticMarkup(createElement(ForVendorsPage)) },
+    { name: "for affiliates page", html: () => renderToStaticMarkup(createElement(ForAffiliatesPage)) },
   ]
 
   it.each(surfaces)("every internal link in the $name points at an existing page", ({ html }) => {

@@ -29,45 +29,56 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+// The panel.
+//
+// Radix owns the naming of a dialog: its Root generates one id for the title and
+// one for the description, DialogTitle and DialogDescription print those ids on
+// the elements they render, and the panel points aria-labelledby and
+// aria-describedby at them once those two have mounted. Nothing here writes an
+// id, and nothing here reaches into `children`.
+//
+// That last part is the fix this pass is about. The panel used to generate its
+// own ids and clone a DialogTitle it could see in `children` to stamp the id on
+// it. Every dialog in the product puts its title inside DialogHeader, so the
+// clone never matched, no element ever carried the id, and aria-labelledby
+// pointed at nothing: to a screen reader every dialog was an unnamed "dialog".
+// Delegating to Radix removes the guess entirely, because the element that prints
+// the id is the same element that registers itself.
+//
+// A dialog with no description is a dialog Radix warns about, and the warning is
+// right: a panel whose purpose is not in the accessibility tree is a panel a
+// screen reader announces as a box. Pass `aria-describedby={undefined}` on the
+// panel where a description genuinely adds nothing, and Radix stops asking.
+//
+// Where focus goes when the panel closes is a separate matter, and it is a defect
+// this pass found rather than fixed. Radix's modal close handler cancels the focus
+// scope's restore and focuses the DialogTrigger instead; no dialog in this product
+// uses a DialogTrigger, so nothing takes focus and a keyboard user is left on
+// <body>. scripts/design-review/dialog-a11y.mjs reproduces it in a browser and
+// reports it as a known finding. The fix is to open each dialog from a
+// DialogTrigger, which is a change at every call site and not this pass's work.
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
-  const titleId = React.useId()
-  const descriptionId = React.useId()
-
-  return (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        ref={ref}
-        className={cn(
-          "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border border-border bg-background p-6 shadow-overlay duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
-          className,
-        )}
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        {...props}
-      >
-        {React.Children.map(children, (child) => {
-          if (React.isValidElement(child)) {
-            if (child.type === DialogTitle) {
-              return React.cloneElement(child, { id: titleId } as any)
-            }
-            if (child.type === DialogDescription) {
-              return React.cloneElement(child, { id: descriptionId } as any)
-            }
-          }
-          return child
-        })}
-        <DialogPrimitive.Close className="focus-ring absolute right-3 top-3 inline-flex h-control-sm w-control-sm items-center justify-center rounded-sm text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground">
-          <X aria-hidden="true" className="h-4 w-4" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </DialogPortal>
-  )
-})
+>(({ className, children, ...props }, ref) => (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogPrimitive.Content
+      ref={ref}
+      className={cn(
+        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border border-border bg-background p-6 shadow-overlay duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <DialogPrimitive.Close className="focus-ring absolute right-3 top-3 inline-flex h-control-sm w-control-sm items-center justify-center rounded-sm text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground">
+        <X aria-hidden="true" className="h-4 w-4" />
+        <span className="sr-only">Close</span>
+      </DialogPrimitive.Close>
+    </DialogPrimitive.Content>
+  </DialogPortal>
+))
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

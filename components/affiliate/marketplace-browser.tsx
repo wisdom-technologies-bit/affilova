@@ -6,7 +6,7 @@ import { AccessRequestDialog } from "@/components/affiliate/access-request-dialo
 import { LinkCreationDialog } from "@/components/affiliate/link-creation-dialog"
 import { MarketplaceCard, MarketplaceCardSkeleton } from "@/components/affiliate/marketplace-card"
 import { ErrorNotice } from "@/components/affiliate/status-pill"
-import { Check, MagnifyingGlass, Package } from "@/components/ds/icons"
+import { Check, MagnifyingGlass, Package, Storefront } from "@/components/ds/icons"
 import { getMarketplaceAction } from "@/lib/affiliate/read-actions"
 import type {
   CategoryOption,
@@ -93,17 +93,26 @@ function CategoryChip({
   )
 }
 
-/** What a grid with nothing in it says, with the one thing that can change it. */
+/**
+ * What a grid says when the filters excluded everything, with the one thing that
+ * can change it.
+ *
+ * The panel is the quiet wash with one of the repository's own photographs, not a
+ * grey apology: an empty result is a moment in a search, and the photograph says
+ * "there is a shop here" while the sentence says the question was too narrow. The
+ * picture is decorative (alt="") and lazy, so it costs a screen reader nothing and
+ * a phone nothing until the rest of the page has arrived.
+ */
 function NoResults({ onClearFilters }: { onClearFilters?: () => void }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-wash-gradient shadow-card">
       <div className="grid md:grid-cols-2">
         <div className="relative aspect-video md:aspect-auto md:h-full">
           <img
-            src="/images/photography/dashboard-promo.jpg"
+            src="/images/photography/shop-interior.jpg"
             alt=""
-            width={1280}
-            height={720}
+            width={1200}
+            height={800}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover"
@@ -135,6 +144,28 @@ function NoResults({ onClearFilters }: { onClearFilters?: () => void }) {
   )
 }
 
+/**
+ * What the marketplace says when there is nothing to filter.
+ *
+ * This is a different fact from "your search matched nothing": no filter could
+ * bring a product back, so there is no Clear filters button and no photograph of
+ * a shop to suggest otherwise. It is a calm panel that states the position and
+ * how a product gets here, and nothing else.
+ */
+function NoProductsLive() {
+  return (
+    <div className="rounded-2xl border border-border bg-wash-gradient p-6 shadow-card sm:p-8">
+      <p className="flex items-center gap-2 text-h3 text-foreground">
+        <Storefront aria-hidden="true" size="md" className="shrink-0 text-text-muted" />
+        No products are live yet
+      </p>
+      <p className="mt-2 max-w-[52ch] text-dense text-text-muted">
+        Products appear here once a vendor publishes one.
+      </p>
+    </div>
+  )
+}
+
 export function MarketplaceResults({
   items,
   categories = [],
@@ -142,6 +173,7 @@ export function MarketplaceResults({
   loading = false,
   error = null,
   hasMore = false,
+  narrowed = false,
   onLoadMore,
   onGetLink,
   onRequestAccess,
@@ -154,6 +186,12 @@ export function MarketplaceResults({
   loading?: boolean
   error?: string | null
   hasMore?: boolean
+  /**
+   * True when a filter is narrowing the list. It is what tells an empty grid
+   * apart from an empty marketplace: one is a question with no answer, the other
+   * is a shop with nothing in it yet.
+   */
+  narrowed?: boolean
   onLoadMore?: () => void
   onGetLink?: (item: MarketplaceItem) => void
   onRequestAccess?: (item: MarketplaceItem) => void
@@ -168,7 +206,11 @@ export function MarketplaceResults({
   }
 
   if (items.length === 0) {
-    return <NoResults onClearFilters={onClearFilters} />
+    return narrowed ? (
+      <NoResults onClearFilters={onClearFilters} />
+    ) : (
+      <NoProductsLive />
+    )
   }
 
   return (
@@ -305,9 +347,9 @@ export function MarketplaceBrowser({
           event.preventDefault()
           apply({})
         }}
-        className="sticky top-topbar z-20 -mx-6 border-b border-border bg-background px-6 py-3"
+        className="sticky top-topbar z-20 -mx-6 border-b border-border bg-background px-6 py-3 xl:py-4"
       >
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4 xl:gap-6">
           <div className="relative min-w-0 lg:w-64 lg:shrink-0">
             <label htmlFor="marketplace-q" className="sr-only">
               Search products
@@ -347,7 +389,7 @@ export function MarketplaceBrowser({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 xl:gap-x-5">
             <span className="flex items-center gap-1.5">
               <label htmlFor="marketplace-min" className="text-small text-text-muted">
                 Commission
@@ -408,6 +450,7 @@ export function MarketplaceBrowser({
           cloudName={cloudName}
           loading={loading}
           error={error}
+          narrowed={narrowed}
           hasMore={cursor !== null}
           onLoadMore={() => {
             void run(applied, true, cursor)

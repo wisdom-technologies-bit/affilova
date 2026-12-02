@@ -565,13 +565,13 @@ The approved files, their photographers and their addresses are in
   photo's lower left rather than a gradient over it, and a body in a fixed order:
   the title (two lines, the whole title in `title`), the vendor as an initials disc
   and a name, two lines of description, the commission strip, the price, the access
-  chip, and one full-width action at the bottom. The one tinted highlight is the
-  commission strip: a green tint with a "20% commission" chip inside it and the
-  earning in words beside it. The card lifts 2px on `hover:-translate-y-0.5` with
+  chip, and one full-width action at the bottom. (Pass 5 replaced the tinted
+  commission strip and the grey no-cover block; see the patterns below.) The card
+  lifts 2px on `hover:-translate-y-0.5` with
   `shadow-card` stepping up to `shadow-card-hover`, and both are removed under
   `motion-reduce`. Unlike the catalog card, the title is the only link: the
   marketplace card carries a button, and a stretched link would sit under it.
-  A product with no cover draws a tinted block with a `Package` mark.
+  A product with no cover draws its category's tint and mark (pass 5).
 - **A figure that is derived, and says so.** The earning on a card is
   `price in kobo × commission basis points ÷ 10000`, rounded **down** to the whole
   kobo, in `lib/affiliate/earnings.ts` and tested against a table of cases. It is
@@ -605,6 +605,55 @@ Where a screen already had its own version (`components/affiliate/*`,
 `components/payouts/ui.tsx`, `components/app-shell/page-header.tsx`), it is now a
 thin wrapper over the `components/ds` component with the same export name and the
 same props.
+
+### Patterns the visual pass 5 added
+
+- **The typographic commission line** (`components/affiliate/marketplace-card.tsx`).
+  The commission is the card's one big number and it is set as type, not boxed in a
+  chip: the percentage at `text-display-sm` in `text-brand-700` with tabular
+  figures, the word "commission" small beside it at `text-caption`, and one line
+  under it with the earning ("You earn ₦2,125 on each sale at full price"). A
+  hairline `border-t border-border` separates it from the description. This
+  replaces the tinted panel with a "20% commission" chip inside it: a 36px figure
+  inside a tinted box competed with the photograph above it, and a chip inside a
+  box said the same thing twice. The rule that follows: a tint panel is for a state
+  (an alert, a chip, an empty panel), never for a number.
+- **The category placeholder** (`components/affiliate/category-visual.ts` and
+  `CategoryPlaceholder` in the card). A product with no cover is not a grey block.
+  It is the same 16:10 frame, filled with the category's tint, carrying the
+  category's Phosphor mark in a 64px white disc and the category's name. The map is
+  one typed module: nine categories, one icon and one of the five chromatic tints
+  each, fixed per category so Books is the same green on every card. A category the
+  map has not been taught still gets a stable answer: the tint is derived from a
+  small hash of the category's name, so it is the same on every render, in every
+  process, and two products on the same shelf always match. Neutral is the fallback
+  only when there is no name to derive from, because a colourless panel is the grey
+  block this replaces. The drawing is `aria-hidden`: the card's title is what the
+  product is, and the category name is already a chip over a real photograph, so
+  the placeholder prints the name instead of repeating it.
+- **Price and access on one line.** The price sits left and the access chip right in
+  a single `justify-between` row, because those are the two things a person
+  compares across cards without reading the rest. The links count stays as plain
+  text under them: a third chip in that row would make three competing shapes out
+  of two facts and a count.
+- **A waiting grid that looks like the grid.** The skeleton card keeps the 16:10
+  cover, the two title lines, the vendor line, two description lines, the commission
+  block, the price row and the 44px action at the heights the real card draws them,
+  so nothing moves when the products land. The cover block pulses on
+  `bg-tint-neutral-bg`, not on grey: a waiting grid should read as a grid of
+  products rather than a wireframe.
+- **Two empty states, because they are two facts.** "No products match these
+  filters" is a question with no answer: the soft wash panel, one of the repository
+  photographs (`shop-interior.jpg`, `alt=""`), one sentence about what to try, and
+  Clear filters. "No products are live yet" is a shop with nothing in it: no
+  photograph, no button, one sentence about how a product gets here, because there
+  is no filter to clear and a picture of a stocked shop would say otherwise.
+- **The toolbar has more air as the screen grows.** The sticky band keeps every
+  control it had and gains `xl:py-4`, `xl:gap-6` between the search and the chips
+  and `xl:gap-x-5` between the selects, so at 1440 the row breathes instead of
+  bunching. The category chips scroll horizontally at 390 as a plain
+  `overflow-x-auto` with no gradient mask: a fade over the last chip hides the
+  thing the row is for.
 
 ---
 

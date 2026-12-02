@@ -38,7 +38,7 @@ import { join } from "node:path"
 const CHROME = process.env.CHROME_PATH ?? "google-chrome"
 const PORT = 9222
 const ROOT = process.cwd()
-const OUT = join(ROOT, "docs/design-review/visual-pass-4")
+const OUT = join(ROOT, "docs/design-review/visual-pass-5")
 
 /** The pages that are captured, and where the renderer wrote them. */
 const AFFILIATE = join(ROOT, "docs/design-review/affiliate/html")
@@ -50,6 +50,7 @@ const PAGES = [
   { name: "marketplace-filtered", file: join(AFFILIATE, "marketplace-filtered.html") },
   { name: "marketplace-loading", file: join(AFFILIATE, "marketplace-loading.html") },
   { name: "marketplace-empty", file: join(AFFILIATE, "marketplace-empty.html") },
+  { name: "marketplace-whole-empty", file: join(AFFILIATE, "marketplace-whole-empty.html") },
   { name: "marketplace-error", file: join(AFFILIATE, "marketplace-error.html") },
   // The two dialogs the marketplace opens, each over the grid it belongs to.
   { name: "marketplace-access-dialog", file: join(AFFILIATE, "marketplace-access-dialog.html") },

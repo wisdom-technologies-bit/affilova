@@ -151,7 +151,7 @@ const PRODUCTS: MarketplaceItem[] = [
     shortDescription: "A lay-flat notebook for people who think on paper.",
     coverPublicId: "products/calm-notebook",
     vendorName: "Ada Press",
-    categorySlug: "books",
+    categorySlug: "ebooks",
     priceKobo: 850_000,
     commissionBps: 2500,
     affiliateApproval: "open",
@@ -165,7 +165,7 @@ const PRODUCTS: MarketplaceItem[] = [
     shortDescription: "A twelve week planner with a weekly review built in.",
     coverPublicId: null,
     vendorName: "Ada Press",
-    categorySlug: "books",
+    categorySlug: "ebooks",
     priceKobo: 1_200_000,
     commissionBps: 3000,
     affiliateApproval: "approval",
@@ -179,7 +179,7 @@ const PRODUCTS: MarketplaceItem[] = [
     shortDescription: "Eleven invoice layouts for small studios.",
     coverPublicId: "products/invoice-templates",
     vendorName: "Studio Kite",
-    categorySlug: "templates",
+    categorySlug: "business",
     priceKobo: 450_000,
     commissionBps: 4000,
     affiliateApproval: "approval",
@@ -207,7 +207,7 @@ const PRODUCTS: MarketplaceItem[] = [
     shortDescription: "Forty photographs of the mainland, cleared for commercial use.",
     coverPublicId: "products/lagos-photo-pack",
     vendorName: "Mainland Studio",
-    categorySlug: "photos",
+    categorySlug: "graphics",
     priceKobo: 1_800_000,
     commissionBps: 1500,
     affiliateApproval: "open",
@@ -221,7 +221,7 @@ const PRODUCTS: MarketplaceItem[] = [
     shortDescription: "A twelve page spreadsheet and a short guide to keeping the books.",
     coverPublicId: null,
     vendorName: "Kano Trade School",
-    categorySlug: "templates",
+    categorySlug: "business",
     priceKobo: 380_000,
     commissionBps: 4000,
     affiliateApproval: "approval",
@@ -827,11 +827,13 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       "products/lagos-photo-pack": "/images/photography/auth-main.jpg",
     }
 
+    // The catalogue's own categories, so the designed blocks a coverless product
+    // draws carry the tint the map gives that shelf rather than a derived one.
     const MARKETPLACE_CATEGORIES = [
-      { slug: "books", name: "Books" },
-      { slug: "templates", name: "Templates" },
+      { slug: "ebooks", name: "eBooks" },
+      { slug: "business", name: "Business" },
       { slug: "audio", name: "Audio" },
-      { slug: "photos", name: "Photos" },
+      { slug: "graphics", name: "Graphics" },
     ]
 
     const marketplaceScreen = (browserProps: Record<string, unknown>): string =>
@@ -862,11 +864,20 @@ describe.skipIf(process.env.SCREENS !== "1")("the affiliate screens", () => {
       [
         "marketplace-filtered",
         {
-          initialFilters: { q: "", category: "books", minCommissionBps: 2000, sort: "commission" },
+          initialFilters: { q: "", category: "ebooks", minCommissionBps: 2000, sort: "commission" },
         },
       ],
       ["marketplace-loading", { initialPage: { items: [], nextCursor: null }, loading: true }],
-      ["marketplace-empty", { initialPage: { items: [], nextCursor: null } }],
+      // Two empties, because they are two facts: a filter that matched nothing,
+      // and a marketplace with nothing live in it.
+      [
+        "marketplace-empty",
+        {
+          initialPage: { items: [], nextCursor: null },
+          initialFilters: { q: "keto", category: "", minCommissionBps: 0, sort: "newest" },
+        },
+      ],
+      ["marketplace-whole-empty", { initialPage: { items: [], nextCursor: null } }],
       [
         "marketplace-error",
         {

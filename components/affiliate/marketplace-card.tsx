@@ -1,15 +1,13 @@
 import Link from "next/link"
 
+import { categoryTintClasses, categoryVisual } from "@/components/affiliate/category-visual"
 import {
   CheckCircle,
-  CircleDashed,
+  Clock,
   Hourglass,
   Lock,
-  Package,
-  Percent,
   Prohibit,
   ProhibitInset,
-  Clock,
   type IconComponent,
 } from "@/components/ds/icons"
 import { earningsPerSaleSentence } from "@/lib/affiliate/earnings"
@@ -27,21 +25,28 @@ import { formatNaira } from "@/lib/catalog/money"
 // pays, and what this affiliate may do about it.
 //
 // The card is a catalogue entry, not a form: a 16:10 photograph on top, then the
-// title, the vendor, one line of description, one highlighted strip that says
-// what a sale pays, the price, the access state and a single action. Nothing on
-// it is invented. The price is the stored price, the percentage is the stored
-// commission, and the figure on the strip is those two multiplied by
-// lib/affiliate/earnings, which rounds down and says so in words.
+// title, the vendor, one line of description, the commission, the price with the
+// access chip beside it, and a single action. Nothing on it is invented. The price
+// is the stored price, the percentage is the stored commission, and the figure
+// under the percentage is those two multiplied by lib/affiliate/earnings, which
+// rounds down and says so in words.
 //
-// The action depends on two stored facts and nothing else: the product's
-// approval mode and this affiliate's own access row. Blocked and declined show
-// the sentence that explains them and no button, because there is nothing the
+// The commission is the card's one big number, and it is set as type rather than
+// boxed in a chip: the percentage at display-sm in brand-700, the word
+// "commission" small beside it, and the earning in one line under it. A tinted
+// panel around a 36px figure competed with the photograph above it, so the strip
+// is now a plain row with a hairline rule that separates the description from the
+// numbers.
+//
+// The action depends on two stored facts and nothing else: the product's approval
+// mode and this affiliate's own access row. Blocked and declined show the
+// sentence that explains them and no button, because there is nothing the
 // affiliate can press to change a vendor's decision.
 //
 // Every state is a word and an icon on a tint, never a colour on its own: the
-// chip still reads in greyscale, in a screenshot and to a screen reader. The
-// card lifts 2px and steps its shadow up under a pointer, and both are removed
-// when the person has asked their system for less motion.
+// chip still reads in greyscale, in a screenshot and to a screen reader. The card
+// lifts 2px and steps its shadow up under a pointer, and both are removed when
+// the person has asked their system for less motion.
 
 /** How one stored state reads: a word, an icon and the tint it sits on. */
 interface AccessChip {
@@ -171,6 +176,49 @@ function linkCountWords(count: number): string {
 const ACTION =
   "focus-ring inline-flex min-h-control-md w-full items-center justify-center rounded-control px-4 text-dense font-medium transition-colors duration-150"
 
+/**
+ * What a product with no cover is drawn as.
+ *
+ * A photograph says what a product looks like; this says what kind of product it
+ * is, in the same 16:10 box: the category's tint, the category's mark in a white
+ * disc, and the category's name. The mark and the tint come from
+ * `category-visual.ts`, so Books is the same green on every card and a category
+ * the map has not been taught still gets a stable tint of its own.
+ *
+ * It is decorative. The card's title is what the product is, and the category
+ * name is already on the card as a chip when there is a photograph, so this is
+ * `aria-hidden` and a screen reader hears the product once.
+ */
+export function CategoryPlaceholder({
+  categorySlug,
+  categoryName,
+}: {
+  categorySlug: string
+  categoryName: string | undefined
+}) {
+  const name = categoryName ?? ""
+  const visual = categoryVisual(categorySlug, name)
+  const tint = categoryTintClasses(visual.tint)
+  const Icon = visual.icon
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-full w-full flex-col items-center justify-center gap-2.5 ${tint.panel}`}
+    >
+      <span
+        className={`flex h-16 w-16 items-center justify-center rounded-full bg-background shadow-card ${tint.mark}`}
+      >
+        <Icon size="lg" />
+      </span>
+
+      {name === "" ? null : (
+        <span className={`max-w-[80%] truncate text-caption font-medium ${tint.mark}`}>{name}</span>
+      )}
+    </span>
+  )
+}
+
 export function MarketplaceCard({
   item,
   coverUrl,
@@ -197,15 +245,10 @@ export function MarketplaceCard({
     <li className="group relative flex min-w-0 flex-col rounded-2xl border border-border bg-background shadow-card transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-card-hover motion-reduce:transform-none">
       {/* The frame is a fixed 16:10 box at every width, so the grid does not move
           when a cover arrives, and a product with no cover gets a designed block
-          rather than a broken image. */}
+          that carries its category rather than a grey box. */}
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-t-2xl bg-tint-neutral-bg">
         {coverUrl === null ? (
-          <span
-            aria-hidden="true"
-            className="flex h-full w-full items-center justify-center text-tint-neutral-fg"
-          >
-            <Package size="lg" />
-          </span>
+          <CategoryPlaceholder categorySlug={item.categorySlug} categoryName={categoryName} />
         ) : (
           <img
             src={coverUrl}
@@ -218,7 +261,9 @@ export function MarketplaceCard({
           />
         )}
 
-        {categoryName === undefined ? null : (
+        {/* The chip names the category over a photograph. The placeholder already
+            prints the name, so it would be the same word twice. */}
+        {coverUrl === null || categoryName === undefined ? null : (
           <span className="absolute bottom-2 left-2 inline-flex items-center rounded-full bg-tint-neutral-bg px-2.5 py-0.5 text-caption font-medium text-tint-neutral-fg">
             {categoryName}
           </span>
@@ -247,28 +292,34 @@ export function MarketplaceCard({
 
         <p className="mt-2 line-clamp-2 text-small text-text-muted">{item.shortDescription}</p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg bg-tint-green-bg px-3 py-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-tint-green-fg/25 bg-background px-2 py-0.5 text-caption font-medium text-tint-green-fg">
-            <Percent aria-hidden="true" size="sm" className="shrink-0" />
-            {formatBpsPercent(item.commissionBps)} commission
-          </span>
+        {/* The card's one big number. A hairline rule above it, not a tinted box:
+            the percentage is the figure and the words around it are the label. */}
+        <div className="mt-3 border-t border-border pt-3">
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0">
+            <span className="tabular text-display-sm text-brand-700">
+              {formatBpsPercent(item.commissionBps)}
+            </span>
+            <span className="text-caption font-medium text-brand-700">commission</span>
+          </p>
 
           {earnings === null ? null : (
-            <span className="text-small text-tint-green-fg">{earnings}</span>
+            <p className="mt-1 text-small text-text-muted">{earnings}</p>
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        {/* Price on the left, the access state on the right, on one line: the two
+            things a person compares across cards without reading the rest. */}
+        <div className="mt-3 flex items-center justify-between gap-3">
           <p className="tabular text-h3 text-foreground">
             <span className="sr-only">Price: </span>
             {formatNaira(item.priceKobo)}
           </p>
-          <p className="text-caption text-text-subtle">{linkCountWords(item.myLinkCount)}</p>
+          <span className="shrink-0">
+            <AccessChipView chip={chip} />
+          </span>
         </div>
 
-        <div className="mt-3">
-          <AccessChipView chip={chip} />
-        </div>
+        <p className="mt-1 text-caption text-text-subtle">{linkCountWords(item.myLinkCount)}</p>
 
         <div className="mt-auto space-y-2 pt-3">
           {item.myAccess === "none" ? null : (
@@ -318,8 +369,11 @@ export function MarketplaceCard({
 
 /**
  * A card at the size of the card that is coming: the same 16:10 cover, the same
- * four blocks of body text, the same strip and the same button. The grid does
- * not move when the products land.
+ * blocks of body text, the same commission block, the same price row and the same
+ * button. The grid does not move when the products land.
+ *
+ * The cover block pulses on a tint rather than sitting there as a grey box, so a
+ * waiting grid still reads as a grid of products rather than a wireframe.
  */
 export function MarketplaceCardSkeleton() {
   const block = "animate-pulse rounded-sm bg-surface-muted"
@@ -329,17 +383,26 @@ export function MarketplaceCardSkeleton() {
       aria-hidden="true"
       className="flex min-w-0 flex-col rounded-2xl border border-border bg-background shadow-card"
     >
-      <div className="aspect-[16/10] w-full rounded-t-2xl bg-surface-muted" />
+      <div className="aspect-[16/10] w-full animate-pulse rounded-t-2xl bg-tint-neutral-bg" />
 
       <div className="flex min-w-0 flex-1 flex-col p-4">
         <span className={`block h-4 w-3/4 ${block}`} />
         <span className={`mt-2 block h-4 w-1/2 ${block}`} />
-        <span className={`mt-3 block h-3 w-2/5 ${block}`} />
+        <span className={`mt-2 block h-3 w-2/5 ${block}`} />
         <span className={`mt-2 block h-3 w-full ${block}`} />
         <span className={`mt-1.5 block h-3 w-2/3 ${block}`} />
-        <span className={`mt-3 block h-11 w-full rounded-lg ${block}`} />
-        <span className={`mt-3 block h-5 w-24 ${block}`} />
-        <span className={`mt-3 block h-6 w-28 rounded-full ${block}`} />
+
+        <div className="mt-3 border-t border-border pt-3">
+          <span className={`block h-9 w-24 ${block}`} />
+          <span className={`mt-2 block h-3 w-3/5 ${block}`} />
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <span className={`block h-5 w-20 ${block}`} />
+          <span className={`block h-6 w-24 rounded-full ${block}`} />
+        </div>
+
+        <span className={`mt-1.5 block h-3 w-16 ${block}`} />
         <span className={`mt-auto block h-11 w-full rounded-control ${block}`} />
       </div>
     </li>

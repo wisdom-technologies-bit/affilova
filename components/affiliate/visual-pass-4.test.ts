@@ -342,14 +342,16 @@ describe("the marketplace states", () => {
   const base = { cloudName: "affilova" }
 
   it("says what to try, and offers the way out, when nothing matches", () => {
-    const markup = html(createElement(MarketplaceResults, { ...base, items: [], onClearFilters: vi.fn() }))
+    const markup = html(
+      createElement(MarketplaceResults, { ...base, items: [], narrowed: true, onClearFilters: vi.fn() }),
+    )
     const words = text(markup)
 
     expect(words).toContain("No products match these filters")
     expect(words).toContain("Clear filters")
     // The panel is the quiet wash, and it carries one of the approved photographs.
     expect(markup).toContain("bg-wash-gradient")
-    expect(markup).toContain("/images/photography/dashboard-promo.jpg")
+    expect(markup).toContain("/images/photography/shop-interior.jpg")
     expect(markup).toContain('alt=""')
   })
 

@@ -367,7 +367,7 @@ describe("the marketplace", () => {
   })
 
   it("says what to try when nothing matches", () => {
-    const markup = html(createElement(MarketplaceResults, { ...base, items: [] }))
+    const markup = html(createElement(MarketplaceResults, { ...base, items: [], narrowed: true }))
 
     expect(text(markup)).toContain("No products match these filters")
     expect(text(markup)).toContain("Try a shorter search")

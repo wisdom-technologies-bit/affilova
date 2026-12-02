@@ -15,9 +15,15 @@ import { describe, it, vi } from "vitest"
 // It is skipped in the ordinary suite (SCREENS=1 turns it on) because it writes
 // files; the screenshots themselves are committed under docs/design-review.
 
+// The pathname the shell reads, so a screenshot of /profile marks Profile in the
+// sidebar rather than Overview. The shell decides the current section from the
+// visible path (components/app-shell/navigation.ts), so this is the one thing a
+// review page has to tell it, and each screen sets its own below.
+const navigation = vi.hoisted(() => ({ pathname: "/" }))
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/",
+  usePathname: () => navigation.pathname,
   redirect: vi.fn(),
 }))
 
@@ -354,6 +360,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
     mkdirSync(OUTPUT, { recursive: true })
     writeFileSync(join(OUTPUT, "app.css"), css())
 
+    navigation.pathname = "/"
+
     writeScreen(
       "purchases",
       "Purchases",
@@ -375,6 +383,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
       ),
     )
 
+    navigation.pathname = "/purchases/8f2c1a"
+
     writeScreen(
       "purchase-detail",
       "Purchase",
@@ -388,6 +398,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
         ),
       ),
     )
+
+    navigation.pathname = "/receipts/8f2c1a"
 
     writeScreen(
       "receipt",
@@ -403,6 +415,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
       ),
     )
 
+    navigation.pathname = "/profile"
+
     writeScreen(
       "profile",
       "Profile",
@@ -416,6 +430,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
         ),
       ),
     )
+
+    navigation.pathname = "/"
 
     writeScreen(
       "merchant-overview",
@@ -436,6 +452,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
         ),
       ),
     )
+
+    navigation.pathname = "/sales"
 
     writeScreen(
       "merchant-sales",
@@ -459,6 +477,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the account and merchant screens",
         ),
       ),
     )
+
+    navigation.pathname = "/sales"
 
     writeScreen(
       "merchant-refund-requests",

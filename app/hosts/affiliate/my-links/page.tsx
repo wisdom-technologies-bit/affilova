@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/app-shell/page-header"
+import { PageHeader } from "@/components/ds/page-header"
 import { LinksView } from "@/components/affiliate/links-view"
 import { ErrorNotice } from "@/components/affiliate/status-pill"
 import { getLinkStatsAction } from "@/lib/affiliate/read-actions"
@@ -29,9 +29,13 @@ export default async function AffiliateMyLinksPage({
 
   return (
     <>
-      <PageHeader title="My links" />
+      <PageHeader
+        title="My links"
+        description="Every link you have made, with the numbers it recorded in the selected days."
+        className="mb-6"
+      />
       {rangeError === null ? null : <ErrorNotice message={rangeError} />}
-      <div className="mt-4">
+      <div>
         <LinksView
           initialPage={initialPage}
           initialError={result.ok ? null : result.error}

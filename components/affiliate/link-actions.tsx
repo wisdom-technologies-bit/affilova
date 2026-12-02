@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  DotsThree,
   LinkSimple,
   ShareNetwork,
 } from "@/components/ds/icons"
@@ -11,7 +12,7 @@ import { useState } from "react"
 import { CopyButton } from "@/components/affiliate/copy-button"
 import { QrDialog } from "@/components/affiliate/qr-dialog"
 import { ShareLinks } from "@/components/affiliate/share-links"
-import { ConfirmDialog } from "@/components/catalog/confirm-dialog"
+import { ConfirmDialog } from "@/components/ds/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -20,42 +21,80 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { archiveLinkAction } from "@/lib/affiliate/actions"
 import type { LinkStat } from "@/lib/affiliate/read-types"
 
 // What an affiliate can do with one link: show its QR, share it, add campaign
 // parameters, or archive it.
 //
+// The three things a person does most are on the row as 44px icon buttons, each
+// with its own accessible name; the fourth, archiving, sits behind one overflow
+// menu so a destructive action is never the easiest thing to hit by accident.
+// There are four actions and the rule is three on the row plus an overflow, so
+// the row stays calm whatever a later pass adds.
+//
 // Archiving asks first and says what it costs: the link stops recording clicks
 // and cannot be brought back, though the clicks it already recorded stay in the
 // reports. A link that is already archived offers nothing.
 
-const BUTTON =
-  "inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-input px-3 text-sm font-medium text-brand-ink transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+const ICON_BUTTON =
+  "focus-ring inline-flex h-control-md w-control-md items-center justify-center rounded-control text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground"
+
+const FIELD_CARD = "rounded-lg border border-border bg-surface-subtle p-3"
 
 export function LinkActions({ link, url }: { link: LinkStat; url: string }) {
   const router = useRouter()
   const [shareOpen, setShareOpen] = useState(false)
   const [parametersOpen, setParametersOpen] = useState(false)
+  const [archiveOpen, setArchiveOpen] = useState(false)
+  const [archiving, setArchiving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const title = link.label === null ? link.productTitle : `${link.label} · ${link.productTitle}`
 
+  async function archive(): Promise<void> {
+    setArchiving(true)
+    setError(null)
+
+    const result = await archiveLinkAction({ linkId: link.linkId })
+
+    setArchiving(false)
+
+    if (result.ok) {
+      setArchiveOpen(false)
+      router.refresh()
+      return
+    }
+
+    setError(result.error)
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <QrDialog linkId={link.linkId} url={url} title={title} triggerLabel="QR" />
+    <div className="flex flex-wrap items-center gap-1">
+      <QrDialog
+        linkId={link.linkId}
+        url={url}
+        title={title}
+        triggerLabel={`QR code for ${link.productTitle}`}
+        iconOnly
+      />
 
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
-        <DialogTrigger className={BUTTON}>
-          <ShareNetwork aria-hidden="true" className="h-4 w-4" />
-          Share
+        <DialogTrigger aria-label={`Share ${link.productTitle}`} className={ICON_BUTTON}>
+          <ShareNetwork aria-hidden="true" size="md" />
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Share this link</DialogTitle>
             <DialogDescription>{title}</DialogDescription>
           </DialogHeader>
-          <p className="break-all rounded-md border border-border bg-muted px-3 py-2 text-sm text-brand-ink">
+          <p className="break-all rounded-control border border-border bg-surface-subtle px-3 py-2 font-mono text-small text-foreground">
             {url}
           </p>
           <CopyButton value={url} label="Copy link" />
@@ -64,9 +103,11 @@ export function LinkActions({ link, url }: { link: LinkStat; url: string }) {
       </Dialog>
 
       <Dialog open={parametersOpen} onOpenChange={setParametersOpen}>
-        <DialogTrigger className={BUTTON}>
-          <LinkSimple aria-hidden="true" className="h-4 w-4" />
-          Parameters
+        <DialogTrigger
+          aria-label={`Campaign parameters for ${link.productTitle}`}
+          className={ICON_BUTTON}
+        >
+          <LinkSimple aria-hidden="true" size="md" />
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
@@ -86,11 +127,11 @@ export function LinkActions({ link, url }: { link: LinkStat; url: string }) {
               const exampleUrl = `${url}?${row.key}=${row.example}`
 
               return (
-                <li key={row.key} className="rounded-md border border-border p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <li key={row.key} className={FIELD_CARD}>
+                  <p className="text-caption font-medium text-text-muted">
                     {row.key}: {row.meaning}
                   </p>
-                  <p className="mt-1 break-all text-sm text-brand-ink">{exampleUrl}</p>
+                  <p className="mt-1 break-all font-mono text-small text-foreground">{exampleUrl}</p>
                   <div className="mt-2">
                     <CopyButton value={exampleUrl} label={`Copy ${row.key} example`} />
                   </div>
@@ -99,41 +140,43 @@ export function LinkActions({ link, url }: { link: LinkStat; url: string }) {
             })}
           </ul>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-small text-text-subtle">
             Values are up to 60 characters. Leave one out and that column reads Not set.
           </p>
         </DialogContent>
       </Dialog>
 
       {link.status === "active" ? (
-        <ConfirmDialog
-          trigger={
-            <>
-              <Archive aria-hidden="true" className="h-4 w-4" />
-              Archive
-            </>
-          }
-          triggerClassName={BUTTON}
-          title="Archive this link?"
-          description="It stops recording clicks straight away and cannot be brought back. The clicks and orders it already recorded stay in your reports."
-          confirmLabel="Archive link"
-          tone="destructive"
-          onConfirm={async () => {
-            const result = await archiveLinkAction({ linkId: link.linkId })
-
-            if (result.ok) {
-              router.refresh()
-              return true
-            }
-
-            setError(result.error)
-            return false
-          }}
-        />
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label={`More actions for ${link.productTitle}`} className={ICON_BUTTON}>
+            <DotsThree aria-hidden="true" size="md" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem className="gap-2" onSelect={() => setArchiveOpen(true)}>
+              <Archive aria-hidden="true" size="sm" />
+              Archive link
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
 
+      <ConfirmDialog
+        open={archiveOpen}
+        onOpenChange={(next) => {
+          if (!archiving) {
+            setArchiveOpen(next)
+          }
+        }}
+        title="Archive this link?"
+        consequence="It stops recording clicks straight away and cannot be brought back. The clicks and orders it already recorded stay in your reports."
+        confirmLabel="Archive link"
+        tone="danger"
+        pending={archiving}
+        onConfirm={archive}
+      />
+
       {error === null ? null : (
-        <p role="alert" className="w-full text-xs text-destructive">
+        <p role="alert" className="w-full text-caption text-danger">
           {error}
         </p>
       )}

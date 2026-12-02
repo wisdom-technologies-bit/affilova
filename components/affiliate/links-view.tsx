@@ -4,10 +4,10 @@ import Link from "next/link"
 import { useState } from "react"
 
 import { CopyButton } from "@/components/affiliate/copy-button"
-import { DataTable, type Column } from "@/components/affiliate/data-table"
 import { LinkActions } from "@/components/affiliate/link-actions"
-import { SkeletonRows } from "@/components/affiliate/skeletons"
 import { ErrorNotice, StatusPill } from "@/components/affiliate/status-pill"
+import { Package } from "@/components/ds/icons"
+import { EmptyPanel } from "@/components/ds/empty-panel"
 import { shortLinkUrl } from "@/lib/affiliate/links"
 import { getLinkStatsAction } from "@/lib/affiliate/read-actions"
 import { LINK_STATUS_WORDS, type LinkStat, type Page } from "@/lib/affiliate/read-types"
@@ -16,13 +16,147 @@ import { formatNaira } from "@/lib/catalog/money"
 
 // The affiliate's own links, one page at a time.
 //
-// The table holds the link, its short URL with a copy button, the four numbers
-// and the status. On a phone the same rows become cards. Every row also carries
-// its own QR, share and parameter actions, because that is where an affiliate
-// looks when they want to promote one particular link.
+// A link is a row card, not a table row: a 56px thumbnail, the product, the
+// small labels that tell two links for the same product apart, the short link in
+// a monospace pill with its copy button, and the four numbers the read already
+// returned, each with its own label. From 768 the numbers sit to the right of the
+// link; at 390 the card stacks into title, link pill, then a 2x2 grid, because a
+// four-across row of numbers on a phone is a row nobody can read.
+//
+// The row actions are the same actions as before, as 44px icon buttons with
+// their own accessible names.
+//
+// The read returns no cover for a link, so every row draws the designed block
+// rather than a thumbnail: nothing here invents a picture the data does not have.
+// The list is also paginated (20 at a time), so the page cannot total these rows
+// and shows no totals strip.
 
 function shortUrlFor(link: LinkStat): string {
   return shortLinkUrl(link.alias ?? link.code)
+}
+
+/** One small neutral label: the link's own name, or its custom short name. */
+function SubLabel({ children }: { children: string }) {
+  return (
+    <span className="inline-flex max-w-full items-center truncate rounded-full border border-border bg-tint-neutral-bg px-2 py-0.5 text-caption text-tint-neutral-fg">
+      {children}
+    </span>
+  )
+}
+
+/** One number on a row, with the word that says what it is. */
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-caption text-text-subtle">{label}</dt>
+      <dd className="tabular truncate text-dense font-medium text-foreground">{value}</dd>
+    </div>
+  )
+}
+
+function LinkRow({ link }: { link: LinkStat }) {
+  const url = shortUrlFor(link)
+
+  return (
+    <li className="min-w-0 rounded-2xl border border-border bg-background shadow-card">
+      <div className="flex flex-col gap-4 p-4 md:flex-row md:items-start md:gap-6">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-tint-neutral-bg text-tint-neutral-fg"
+          >
+            <Package size="lg" />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-dense font-medium text-foreground" title={link.productTitle}>
+              {link.productTitle}
+            </h3>
+
+            <ul className="mt-1 flex flex-wrap items-center gap-1.5">
+              {link.label === null ? null : (
+                <li className="min-w-0">
+                  <SubLabel>{link.label}</SubLabel>
+                </li>
+              )}
+              {link.alias === null ? null : (
+                <li className="min-w-0">
+                  <SubLabel>{link.alias}</SubLabel>
+                </li>
+              )}
+              <li>
+                <StatusPill status={link.status} label={LINK_STATUS_WORDS[link.status]} />
+              </li>
+            </ul>
+
+            <div className="mt-2.5">
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-surface-subtle pl-3">
+                <code className="truncate font-mono text-caption text-foreground">{url}</code>
+                <CopyButton
+                  value={url}
+                  iconOnly
+                  ariaLabel={`Copy link for ${link.productTitle}`}
+                  className="border-transparent bg-transparent"
+                />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <dl className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-3 md:ml-auto md:grid-cols-4 md:text-right">
+          <Figure label="Clicks" value={formatCount(link.clicks)} />
+          <Figure label="Unique clicks" value={formatCount(link.uniqueClicks)} />
+          <Figure label="Orders" value={formatCount(link.orders)} />
+          <Figure label="Commission" value={formatNaira(link.commissionKobo)} />
+        </dl>
+      </div>
+
+      <div className="flex items-center justify-end border-t border-border px-3 py-1.5">
+        <LinkActions link={link} url={url} />
+      </div>
+    </li>
+  )
+}
+
+/** Rows at the size of the rows that are coming, so the list does not move. */
+function LinkRowSkeletons({ rows, label }: { rows: number; label: string }) {
+  const block = "animate-pulse rounded-sm bg-surface-muted"
+
+  return (
+    <div aria-busy="true">
+      <p className="sr-only" role="status">
+        {label}
+      </p>
+
+      <ul aria-hidden="true" className="space-y-3">
+        {Array.from({ length: rows }, (_, index) => (
+          <li
+            key={index}
+            className="rounded-2xl border border-border bg-background shadow-card"
+          >
+            <div className="flex flex-col gap-4 p-4 md:flex-row md:items-start md:gap-6">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="h-14 w-14 shrink-0 rounded-xl bg-surface-muted" />
+                <div className="min-w-0 flex-1">
+                  <span className={`block h-4 w-2/3 ${block}`} />
+                  <span className={`mt-2 block h-4 w-1/3 rounded-full ${block}`} />
+                  <span className={`mt-3 block h-9 w-full max-w-72 rounded-full ${block}`} />
+                </div>
+              </div>
+              <div className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+                {Array.from({ length: 4 }, (_, cell) => (
+                  <span key={cell} className={`block h-8 w-16 ${block}`} />
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-end border-t border-border px-3 py-1.5">
+              <span className={`block h-11 w-32 ${block}`} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 export function LinksView({
@@ -65,7 +199,7 @@ export function LinksView({
   }
 
   if (initialLoading) {
-    return <SkeletonRows rows={4} label="Loading your links" />
+    return <LinkRowSkeletons rows={4} label="Loading your links" />
   }
 
   if (error !== null) {
@@ -74,92 +208,41 @@ export function LinksView({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-md border border-border px-6 py-10 text-center">
-        <p className="text-sm font-medium text-brand-ink">You have no links yet.</p>
-        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Find a product in the marketplace, choose Get link, and the link you create appears here
-          with its clicks, orders and commission.
-        </p>
-        <p className="mt-3">
+      <EmptyPanel
+        headingId="my-links-empty"
+        photo={{ src: "/images/photography/auth-main.jpg", width: 800, height: 1200 }}
+        heading="Create your first tracked link"
+        body="A tracked link is how a click on a product becomes a number you can see here."
+        steps={[
+          { text: "Find a product you may promote in the marketplace." },
+          { text: "Choose Get link on its card and name the link if you want to." },
+          { text: "Share the short link. Its clicks, orders and commission appear on this page." },
+        ]}
+        action={
           <Link
             href="/marketplace"
-            className="inline-flex min-h-[44px] items-center rounded-md bg-brand-600 px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+            className="focus-ring inline-flex min-h-control-md items-center rounded-control bg-brand-600 px-4 text-dense font-medium text-background transition-colors duration-150 hover:bg-brand-700"
           >
             Go to the marketplace
           </Link>
-        </p>
-      </div>
+        }
+      />
     )
   }
 
-  const columns: readonly Column<LinkStat>[] = [
-    {
-      key: "label",
-      header: "Link",
-      render: (link) => (
-        <span className="text-brand-ink">
-          {link.label ?? "No name"}
-          <span className="block text-xs font-normal text-muted-foreground">
-            {link.productTitle}
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: "url",
-      header: "Short link",
-      render: (link) => (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <span className="break-all text-xs text-muted-foreground">{shortUrlFor(link)}</span>
-          <CopyButton value={shortUrlFor(link)} label="Copy" />
-        </span>
-      ),
-    },
-    { key: "clicks", header: "Clicks", align: "end", render: (link) => formatCount(link.clicks) },
-    {
-      key: "unique",
-      header: "Unique clicks",
-      align: "end",
-      render: (link) => formatCount(link.uniqueClicks),
-    },
-    { key: "orders", header: "Orders", align: "end", render: (link) => formatCount(link.orders) },
-    {
-      key: "commission",
-      header: "Commission",
-      align: "end",
-      render: (link) => formatNaira(link.commissionKobo),
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (link) => (
-        <StatusPill status={link.status} label={LINK_STATUS_WORDS[link.status]} />
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      card: false,
-      render: (link) => <LinkActions link={link} url={shortUrlFor(link)} />,
-    },
-  ]
-
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Every link you have made, with its numbers for the selected days. Use Parameters on a row
-        to tag a campaign with s1, s2 and s3.
+      <p className="text-small text-text-muted">
+        Use Parameters on a row to tag a campaign with s1, s2 and s3.
       </p>
 
-      <DataTable
-        caption="Your affiliate links, busiest first"
-        columns={columns}
-        rows={items}
-        rowKey={(link) => link.linkId}
-        emptyMessage="No links yet."
-      />
+      <ul className="space-y-3">
+        {items.map((link) => (
+          <LinkRow key={link.linkId} link={link} />
+        ))}
+      </ul>
 
-      {loading ? <SkeletonRows rows={2} label="Loading more links" /> : null}
+      {loading ? <LinkRowSkeletons rows={2} label="Loading more links" /> : null}
 
       {cursor !== null && !loading ? (
         <div className="flex justify-center">
@@ -168,7 +251,7 @@ export function LinksView({
             onClick={() => {
               void loadMore()
             }}
-            className="inline-flex min-h-[44px] items-center rounded-md border border-input px-4 text-sm font-medium text-brand-ink transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+            className="focus-ring inline-flex min-h-control-md items-center rounded-control border border-border-control bg-background px-5 text-dense font-medium text-foreground transition-colors duration-150 hover:bg-surface-muted"
           >
             Load more links
           </button>

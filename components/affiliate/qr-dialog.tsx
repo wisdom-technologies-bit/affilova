@@ -21,8 +21,11 @@ import { TOKENS } from "@/lib/design/tokens"
 //
 // There is no public QR endpoint: the server action checks that the signed-in
 // affiliate owns the link and returns the SVG as a string. This dialog renders
-// that string inline, and offers it as an SVG file or as a PNG drawn from the
-// same SVG on a canvas.
+// that string inline, on a white tile with a 24px quiet zone all round it,
+// because a scanner needs the margin and the tile is what makes the code read as
+// one object rather than as a pattern floating in the panel. It offers the code
+// as an SVG file or as a PNG drawn from the same SVG on a canvas, and the link
+// itself below the tile.
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -34,16 +37,23 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url)
 }
 
+const SECONDARY =
+  "focus-ring inline-flex min-h-control-md items-center rounded-control border border-border-control bg-background px-3 text-small font-medium text-foreground transition-colors duration-150 hover:bg-surface-muted disabled:opacity-50"
+
 export function QrDialog({
   linkId,
   url,
   title,
   triggerLabel = "QR code",
+  iconOnly = false,
 }: {
   linkId: string
   url: string
   title: string
+  /** The word, or the accessible name when `iconOnly` is set. */
   triggerLabel?: string
+  /** Draws the trigger as a 44px icon button for a row of actions. */
+  iconOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle")
@@ -116,10 +126,19 @@ export function QrDialog({
         }
       }}
     >
-      <DialogTrigger className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-input px-3 text-sm font-medium text-brand-ink transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2">
-        <QrCode aria-hidden="true" className="h-4 w-4" />
-        {triggerLabel}
-      </DialogTrigger>
+      {iconOnly ? (
+        <DialogTrigger
+          aria-label={triggerLabel}
+          className="focus-ring inline-flex h-control-md w-control-md items-center justify-center rounded-control text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground"
+        >
+          <QrCode aria-hidden="true" size="md" />
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger className={SECONDARY}>
+          <QrCode aria-hidden="true" size="sm" className="mr-1.5" />
+          {triggerLabel}
+        </DialogTrigger>
+      )}
 
       <DialogContent>
         <DialogHeader>
@@ -129,15 +148,17 @@ export function QrDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-[256px] items-center justify-center rounded-md border border-border bg-white p-4">
+        {/* A white tile with a 24px quiet zone: the margin a scanner needs, and
+            the reason the code reads as one object. */}
+        <div className="flex min-h-[304px] items-center justify-center rounded-lg border border-border bg-background p-6">
           {state === "loading" || state === "idle" ? (
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="text-dense text-text-muted">
               Drawing the QR code…
             </p>
           ) : null}
 
           {state === "error" ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-dense text-danger">
               {error}
             </p>
           ) : null}
@@ -152,30 +173,22 @@ export function QrDialog({
           ) : null}
         </div>
 
+        <p className="break-all rounded-control border border-border bg-surface-subtle px-3 py-2 font-mono text-small text-foreground">
+          {url}
+        </p>
+
         <div className="flex flex-wrap items-center gap-2">
           <CopyButton value={url} label="Copy link" />
-          <button
-            type="button"
-            onClick={downloadSvg}
-            disabled={state !== "ready"}
-            className="inline-flex min-h-[44px] items-center rounded-md border border-input px-3 text-sm font-medium text-brand-ink transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:opacity-50"
-          >
+          <button type="button" onClick={downloadSvg} disabled={state !== "ready"} className={SECONDARY}>
             Download SVG
           </button>
-          <button
-            type="button"
-            onClick={downloadPng}
-            disabled={state !== "ready"}
-            className="inline-flex min-h-[44px] items-center rounded-md border border-input px-3 text-sm font-medium text-brand-ink transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:opacity-50"
-          >
+          <button type="button" onClick={downloadPng} disabled={state !== "ready"} className={SECONDARY}>
             Download PNG
           </button>
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Share
-          </p>
+          <p className="mb-2 text-caption font-medium text-text-muted">Share</p>
           <ShareLinks url={url} title={title} />
         </div>
       </DialogContent>

@@ -30,46 +30,49 @@ import { join } from "node:path"
 //   * The same page is loaded again with `prefers-reduced-motion: reduce`, and the
 //     animations the browser reports are listed. Under reduce there must be none
 //     with a real duration.
-//   * The reading cursor's tooltip is read out of the rendered page, so the
-//     tooltip text in the report is the text a person would see.
+//   * The tab order of a page is walked with real Tab presses, and each stop is
+//     reported with its accessible name, so the keyboard proof in the report is
+//     the order a keyboard actually produces rather than the order the markup
+//     suggests.
 
 const CHROME = process.env.CHROME_PATH ?? "google-chrome"
 const PORT = 9222
 const ROOT = process.cwd()
-const OUT = join(ROOT, "docs/design-review/visual-pass-3")
+const OUT = join(ROOT, "docs/design-review/visual-pass-4")
 
 /** The pages that are captured, and where the renderer wrote them. */
 const AFFILIATE = join(ROOT, "docs/design-review/affiliate/html")
 
 const PAGES = [
-  // The affiliate dashboard, with the chart's reading cursor on a day: a static
-  // page cannot be hovered, so the hover state is rendered.
-  { name: "affiliate-overview", file: join(AFFILIATE, "overview.html") },
-  {
-    name: "affiliate-overview-cursor",
-    file: join(AFFILIATE, "overview-cursor.html"),
-    // The reading cursor's tooltip sits inside the first chart. On a phone that
-    // chart is below the fold, so the page is scrolled to it before the picture
-    // is taken; a screenshot of the top of a page cannot show a tooltip that is
-    // not in the viewport.
-    scrollTo: "figure",
-  },
-  { name: "affiliate-overview-empty", file: join(AFFILIATE, "overview-empty.html") },
-  { name: "affiliate-overview-loading", file: join(AFFILIATE, "overview-loading.html") },
-  { name: "affiliate-overview-error", file: join(AFFILIATE, "overview-error.html") },
-  // The merchant overview: loaded, empty, loading and error.
-  { name: "merchant-overview", file: join(AFFILIATE, "merchant-overview.html") },
-  { name: "merchant-overview-empty", file: join(AFFILIATE, "merchant-overview-empty.html") },
-  { name: "merchant-overview-loading", file: join(AFFILIATE, "merchant-overview-loading.html") },
-  { name: "merchant-overview-error", file: join(AFFILIATE, "merchant-overview-error.html") },
-  // The products list, which this pass gave covers for four of its six products.
-  { name: "merchant-products", file: join(AFFILIATE, "merchant-products.html") },
+  // The marketplace, in its five states: loaded, narrowed by a filter, waiting,
+  // with nothing matching, and after a failed read.
+  { name: "marketplace", file: join(AFFILIATE, "marketplace.html") },
+  { name: "marketplace-filtered", file: join(AFFILIATE, "marketplace-filtered.html") },
+  { name: "marketplace-loading", file: join(AFFILIATE, "marketplace-loading.html") },
+  { name: "marketplace-empty", file: join(AFFILIATE, "marketplace-empty.html") },
+  { name: "marketplace-error", file: join(AFFILIATE, "marketplace-error.html") },
+  // The two dialogs the marketplace opens, each over the grid it belongs to.
+  { name: "marketplace-access-dialog", file: join(AFFILIATE, "marketplace-access-dialog.html") },
+  { name: "marketplace-link-dialog", file: join(AFFILIATE, "marketplace-link-dialog.html") },
+  // My links, in its four states.
+  { name: "my-links", file: join(AFFILIATE, "my-links.html") },
+  { name: "my-links-empty", file: join(AFFILIATE, "my-links-empty.html") },
+  { name: "my-links-loading", file: join(AFFILIATE, "my-links-loading.html") },
+  { name: "my-links-error", file: join(AFFILIATE, "my-links-error.html") },
 ]
 
 /** The two pages that also get a full-page screenshot at 1440 wide. */
 const FULL_PAGE = [
-  { name: "affiliate-overview-full", file: join(AFFILIATE, "overview.html") },
-  { name: "merchant-overview-full", file: join(AFFILIATE, "merchant-overview.html") },
+  { name: "marketplace-full", file: join(AFFILIATE, "marketplace.html") },
+  { name: "my-links-full", file: join(AFFILIATE, "my-links.html") },
+]
+
+/** The pages whose tab order is walked and reported. */
+const TAB_ORDER = [
+  { name: "marketplace", file: join(AFFILIATE, "marketplace.html"), stops: 40 },
+  { name: "marketplace-filtered", file: join(AFFILIATE, "marketplace-filtered.html"), stops: 26 },
+  { name: "my-links", file: join(AFFILIATE, "my-links.html"), stops: 34 },
+  { name: "marketplace-access-dialog", file: join(AFFILIATE, "marketplace-access-dialog.html"), stops: 24 },
 ]
 
 /** The four widths the review looks at, and the height each one is paired with. */
@@ -257,7 +260,7 @@ const chrome = spawn(
     "--disable-background-networking",
     "--disable-extensions",
     `--remote-debugging-port=${PORT}`,
-    "--user-data-dir=/tmp/design-review-chrome-3",
+    "--user-data-dir=/tmp/design-review-chrome-4",
     "about:blank",
   ],
   { stdio: "ignore" },
@@ -265,6 +268,7 @@ const chrome = spawn(
 
 const report = []
 const motionReport = []
+const tabReport = []
 
 try {
   const devtools = await connect(await browserSocket())
@@ -498,70 +502,39 @@ try {
     })
   }
 
-  // What the reading cursor's tooltip actually says, read from the page.
-  const cursor = await load(
-    {
-    name: "affiliate-overview-cursor",
-    file: join(AFFILIATE, "overview-cursor.html"),
-    // The reading cursor's tooltip sits inside the first chart. On a phone that
-    // chart is below the fold, so the page is scrolled to it before the picture
-    // is taken; a screenshot of the top of a page cannot show a tooltip that is
-    // not in the viewport.
-    scrollTo: "figure",
-  },
-    SIZES[0],
-    false,
-  )
+  // The keyboard proof: walk the tab order of a page and report where focus
+  // lands on each press. A static page has no script, so this reads the real
+  // document order rather than a simulation of it.
+  for (const page of TAB_ORDER) {
+    await load(page, SIZES[0], false)
 
-  const tooltip = await evaluate(
-    `(function () {
-      var node = document.querySelector("figure .shadow-overlay")
-      return node === null ? null : node.textContent.replace(/\\s+/g, " ").trim()
-    })()`,
-  )
+    const stops = []
 
-  // The weekday strip's seven numbers, read from the rendered page.
-  const strip = await evaluate(
-    `(function () {
-      var list = document.querySelector('ol[aria-label*="Monday"]')
-      if (list === null) return null
-      return Array.prototype.map.call(list.children, function (cell) {
-        return cell.textContent.replace(/\\s+/g, " ").trim()
-      })
-    })()`,
-  )
+    for (let step = 0; step < page.stops; step += 1) {
+      await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 })
+      await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 })
+      await sleep(40)
 
-  // The height of the phone page above its first table, and the phone order of
-  // the sections, both read from the rendered 390px page.
-  await load({ name: "phone", file: join(AFFILIATE, "overview.html") }, SIZES[3], false)
-  const phone = await evaluate(
-    `(function () {
-      var tables = document.querySelectorAll("table")
-      var first = tables.length === 0 ? null : tables[0].getBoundingClientRect().top + window.scrollY
-      return {
-        heightBeforeFirstTable: first === null ? null : Math.round(first),
-        pageHeight: Math.round(document.documentElement.scrollHeight),
-        tables: tables.length
-      }
-    })()`,
-  )
+      const stop = await evaluate(`(function () {
+        var node = document.activeElement
+        if (node === null || node === document.body) return null
+        var label = node.getAttribute("aria-label") || ""
+        var text = (node.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 48)
+        return {
+          tag: node.tagName.toLowerCase(),
+          role: node.getAttribute("role") || "",
+          label: label,
+          text: text,
+          inDialog: node.closest('[role="dialog"]') !== null
+        }
+      })()`)
 
-  process.stdout.write(
-    `\nTooltip at the cursor: ${tooltip === null ? "none rendered" : JSON.stringify(tooltip)}\n`,
-  )
-  process.stdout.write(`Weekday strip: ${JSON.stringify(strip)}\n`)
-  process.stdout.write(`Phone (390x844): ${JSON.stringify(phone)}\n`)
-  process.stdout.write(
-    `\nReduced motion (1440x900):\n${motionReport
-      .map(
-        (row) =>
-          `  ${row.page.padEnd(28)} ${row.animations} animation(s), ${row.running.length} running${
-            row.running.length > 0 ? `: ${row.running.join(", ")}` : ""
-          }, CLS ${row.shift}`,
-      )
-      .join("\n")}\n`,
-  )
-  process.stdout.write(`\nCursor page: ${cursor === null ? "no result" : "ok"}\n`)
+      if (stop !== null) stops.push(stop)
+    }
+
+    tabReport.push({ page: page.name, stops })
+  }
+
 } finally {
   chrome.kill("SIGKILL")
 }
@@ -576,6 +549,16 @@ const lines = report.map((row) => {
 })
 
 process.stdout.write(`\n${lines.join("\n")}\n`)
+
+// The keyboard proof: where focus lands on each Tab press, in order.
+for (const row of tabReport) {
+  const stops = row.stops.map(
+    (stop, index) =>
+      `  ${String(index + 1).padStart(2)}. ${stop.tag}${stop.role === "" ? "" : `[${stop.role}]`}${stop.inDialog ? " (in dialog)" : ""} ${stop.label === "" ? stop.text : stop.label}`,
+  )
+
+  process.stdout.write(`\nTab order, ${row.page}:\n${stops.join("\n")}\n`)
+}
 
 const refused = report.filter((row) => row.status !== "saved")
 const moved = motionReport.filter((row) => row.running.length > 0 || row.shift !== 0)

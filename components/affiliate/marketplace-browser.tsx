@@ -4,9 +4,9 @@ import { useState } from "react"
 
 import { AccessRequestDialog } from "@/components/affiliate/access-request-dialog"
 import { LinkCreationDialog } from "@/components/affiliate/link-creation-dialog"
-import { MarketplaceCard } from "@/components/affiliate/marketplace-card"
-import { SkeletonCards } from "@/components/affiliate/skeletons"
+import { MarketplaceCard, MarketplaceCardSkeleton } from "@/components/affiliate/marketplace-card"
 import { ErrorNotice } from "@/components/affiliate/status-pill"
+import { Check, MagnifyingGlass, Package } from "@/components/ds/icons"
 import { getMarketplaceAction } from "@/lib/affiliate/read-actions"
 import type {
   CategoryOption,
@@ -16,12 +16,18 @@ import type {
 } from "@/lib/affiliate/read-types"
 import { productCoverUrl } from "@/lib/affiliate/media"
 
-// The marketplace: a filter bar, a list of products, and one more page at a
-// time.
+// The marketplace: one sticky toolbar, a grid of products, and one more page at
+// a time.
 //
 // The first page is rendered on the server and handed in, so the list is real
-// content in the HTML. Searching, filtering and "Load more" ask the server
-// again; the results always say how many are shown and whether there are more.
+// content in the HTML. Searching asks the server again; a chip and a select ask
+// it as soon as they are pressed, because a filter that needs a second press to
+// do anything reads as a broken control. The request, its parameters and the
+// action it calls are the same ones this screen always sent.
+//
+// The toolbar sticks under the 64px topbar so the search and the category chips
+// stay reachable while a long grid scrolls. It is full-bleed inside the page
+// column, so nothing scrolls past in the 24px gutters beside it.
 
 const SORTS: readonly { value: MarketplaceSort; label: string }[] = [
   { value: "newest", label: "Newest" },
@@ -45,8 +51,93 @@ export interface MarketplaceFilters {
   sort: MarketplaceSort
 }
 
+/** True when the filters narrow the list. Sorting is an order, not a filter. */
+export function filtersActive(filters: MarketplaceFilters): boolean {
+  return filters.q !== "" || filters.category !== "" || filters.minCommissionBps !== 0
+}
+
+/** "48 products shown, more available": the count in words, and whether more exist. */
+export function resultWords(count: number, hasMore: boolean): string {
+  const noun = count === 1 ? "product" : "products"
+
+  return `${count} ${noun} shown${hasMore ? ", more available" : ""}.`
+}
+
+const CHIP =
+  "focus-ring inline-flex min-h-control-md shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-small font-medium transition-colors duration-150"
+
+/** One category, as a chip. The selected one is filled and carries a tick. */
+function CategoryChip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean
+  onClick: () => void
+  children: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={
+        selected
+          ? `${CHIP} border-brand-700 bg-brand-700 text-background`
+          : `${CHIP} border-border-control bg-background text-foreground hover:bg-surface-muted`
+      }
+    >
+      {selected ? <Check aria-hidden="true" size="sm" className="shrink-0" /> : null}
+      {children}
+    </button>
+  )
+}
+
+/** What a grid with nothing in it says, with the one thing that can change it. */
+function NoResults({ onClearFilters }: { onClearFilters?: () => void }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-wash-gradient shadow-card">
+      <div className="grid md:grid-cols-2">
+        <div className="relative aspect-video md:aspect-auto md:h-full">
+          <img
+            src="/images/photography/dashboard-promo.jpg"
+            alt=""
+            width={1280}
+            height={720}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="p-6 sm:p-8">
+          <p className="flex items-center gap-2 text-h3 text-foreground">
+            <Package aria-hidden="true" size="md" className="shrink-0 text-text-muted" />
+            No products match these filters
+          </p>
+          <p className="mt-2 max-w-[46ch] text-dense text-text-muted">
+            Try a shorter search, another category, or a lower minimum commission.
+          </p>
+          {onClearFilters === undefined ? null : (
+            <p className="mt-5">
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="focus-ring inline-flex min-h-control-md items-center rounded-control bg-brand-600 px-4 text-dense font-medium text-background transition-colors duration-150 hover:bg-brand-700"
+              >
+                Clear filters
+              </button>
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function MarketplaceResults({
   items,
+  categories = [],
   cloudName,
   loading = false,
   error = null,
@@ -54,8 +145,11 @@ export function MarketplaceResults({
   onLoadMore,
   onGetLink,
   onRequestAccess,
+  onClearFilters,
 }: {
   items: readonly MarketplaceItem[]
+  /** The category list the page already reads, for the chip on each cover. */
+  categories?: readonly CategoryOption[]
   cloudName: string | null
   loading?: boolean
   error?: string | null
@@ -63,58 +157,65 @@ export function MarketplaceResults({
   onLoadMore?: () => void
   onGetLink?: (item: MarketplaceItem) => void
   onRequestAccess?: (item: MarketplaceItem) => void
+  onClearFilters?: () => void
 }) {
   if (error !== null) {
     return <ErrorNotice message={error} />
   }
 
   if (loading && items.length === 0) {
-    return <SkeletonCards cards={4} label="Loading the marketplace" />
+    return <MarketplaceGridSkeleton cards={6} label="Loading the marketplace" />
   }
 
   if (items.length === 0) {
-    return (
-      <div className="rounded-md border border-border px-6 py-10 text-center">
-        <p className="text-sm font-medium text-brand-ink">No products match this search.</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Try a shorter search, another category, or a lower minimum commission.
-        </p>
-      </div>
-    )
+    return <NoResults onClearFilters={onClearFilters} />
   }
 
   return (
     <div className="space-y-4">
-      <p aria-live="polite" className="text-sm text-muted-foreground">
-        {items.length} {items.length === 1 ? "product" : "products"} shown
-        {hasMore ? ", more available" : ""}.
-      </p>
-
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => (
           <MarketplaceCard
             key={item.productId}
             item={item}
             coverUrl={productCoverUrl(item.coverPublicId, cloudName)}
+            categoryName={categories.find((entry) => entry.slug === item.categorySlug)?.name}
             onGetLink={onGetLink}
             onRequestAccess={onRequestAccess}
           />
         ))}
       </ul>
 
-      {loading ? <SkeletonCards cards={2} label="Loading more products" /> : null}
+      {loading ? <MarketplaceGridSkeleton cards={3} label="Loading more products" /> : null}
 
       {hasMore && !loading ? (
         <div className="flex justify-center">
           <button
             type="button"
             onClick={onLoadMore}
-            className="inline-flex min-h-[44px] items-center rounded-md border border-input px-4 text-sm font-medium text-brand-ink transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+            className="focus-ring inline-flex min-h-control-md items-center rounded-control border border-border-control bg-background px-5 text-dense font-medium text-foreground transition-colors duration-150 hover:bg-surface-muted"
           >
             Load more
           </button>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/** The grid of skeleton cards, in the columns the real cards will take. */
+export function MarketplaceGridSkeleton({ cards, label }: { cards: number; label: string }) {
+  return (
+    <div aria-busy="true">
+      <p className="sr-only" role="status">
+        {label}
+      </p>
+
+      <ul aria-hidden="true" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: cards }, (_, index) => (
+          <MarketplaceCardSkeleton key={index} />
+        ))}
+      </ul>
     </div>
   )
 }
@@ -125,16 +226,19 @@ export function MarketplaceBrowser({
   initialFilters,
   categories,
   cloudName,
+  loading: initialLoading = false,
 }: {
   initialPage: Page<MarketplaceItem>
   initialError: string | null
   initialFilters: MarketplaceFilters
   categories: readonly CategoryOption[]
   cloudName: string | null
+  /** True while the first page is still on its way. */
+  loading?: boolean
 }) {
   const [items, setItems] = useState<MarketplaceItem[]>([...initialPage.items])
   const [cursor, setCursor] = useState<string | null>(initialPage.nextCursor)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(initialLoading)
   const [error, setError] = useState<string | null>(initialError)
   const [applied, setApplied] = useState<MarketplaceFilters>(initialFilters)
   const [draft, setDraft] = useState<MarketplaceFilters>(initialFilters)
@@ -165,119 +269,164 @@ export function MarketplaceBrowser({
     setLoading(false)
   }
 
+  /**
+   * Apply a change to the filters.
+   *
+   * The typed search is carried with it, so what is in the box is always what the
+   * grid below is filtered by. The filters that are showing are the ones sent, so
+   * a failed request leaves the previous list and its chips in place.
+   */
+  function apply(patch: Partial<MarketplaceFilters>): void {
+    const next: MarketplaceFilters = { ...applied, q: draft.q.trim(), ...patch }
+
+    setDraft(next)
+    void run(next, false, null)
+  }
+
+  function clearFilters(): void {
+    const next: MarketplaceFilters = { q: "", category: "", minCommissionBps: 0, sort: applied.sort }
+
+    setDraft(next)
+    void run(next, false, null)
+  }
+
+  const narrowed = filtersActive(applied)
+  const status = loading
+    ? "Searching…"
+    : error !== null
+      ? ""
+      : resultWords(items.length, cursor !== null)
+
   return (
-    <div className="space-y-6">
+    <div>
       <form
+        aria-label="Filter the marketplace"
         onSubmit={(event) => {
           event.preventDefault()
-          void run(draft, false, null)
+          apply({})
         }}
-        className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2 lg:grid-cols-4"
-        aria-label="Filter the marketplace"
+        className="sticky top-topbar z-20 -mx-6 border-b border-border bg-background px-6 py-3"
       >
-        <div className="sm:col-span-2 lg:col-span-1">
-          <label htmlFor="marketplace-q" className="block text-xs font-medium text-muted-foreground">
-            Search
-          </label>
-          <input
-            id="marketplace-q"
-            type="search"
-            value={draft.q}
-            maxLength={80}
-            onChange={(event) => setDraft({ ...draft, q: event.target.value })}
-            placeholder="Product or description"
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-sm text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-          />
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4">
+          <div className="relative min-w-0 lg:w-64 lg:shrink-0">
+            <label htmlFor="marketplace-q" className="sr-only">
+              Search products
+            </label>
+            <input
+              id="marketplace-q"
+              type="search"
+              value={draft.q}
+              maxLength={80}
+              onChange={(event) => setDraft({ ...draft, q: event.target.value })}
+              placeholder="Product or description"
+              className="focus-ring h-control-md w-full rounded-control border border-border-control bg-background pl-3 pr-12 text-dense text-foreground placeholder:text-text-subtle"
+            />
+            <button
+              type="submit"
+              aria-label="Search products"
+              className="focus-ring absolute right-0 top-0 inline-flex h-control-md w-11 items-center justify-center rounded-control text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground"
+            >
+              <MagnifyingGlass aria-hidden="true" size="sm" />
+            </button>
+          </div>
+
+          <div role="group" aria-label="Category" className="min-w-0 flex-1">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              <CategoryChip selected={applied.category === ""} onClick={() => apply({ category: "" })}>
+                All categories
+              </CategoryChip>
+              {categories.map((category) => (
+                <CategoryChip
+                  key={category.slug}
+                  selected={applied.category === category.slug}
+                  onClick={() => apply({ category: category.slug })}
+                >
+                  {category.name}
+                </CategoryChip>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="flex items-center gap-1.5">
+              <label htmlFor="marketplace-min" className="text-small text-text-muted">
+                Commission
+              </label>
+              <select
+                id="marketplace-min"
+                value={applied.minCommissionBps}
+                onChange={(event) => apply({ minCommissionBps: Number(event.target.value) })}
+                className="focus-ring h-control-md rounded-control border border-border-control bg-background px-2 text-dense text-foreground"
+              >
+                {MIN_COMMISSIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <label htmlFor="marketplace-sort" className="text-small text-text-muted">
+                Sort
+              </label>
+              <select
+                id="marketplace-sort"
+                value={applied.sort}
+                onChange={(event) => apply({ sort: event.target.value as MarketplaceSort })}
+                className="focus-ring h-control-md rounded-control border border-border-control bg-background px-2 text-dense text-foreground"
+              >
+                {SORTS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+
+            {narrowed ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="focus-ring inline-flex min-h-control-md items-center rounded-control px-1.5 text-small font-medium text-brand-700 underline-offset-4 hover:underline"
+              >
+                Clear filters
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="marketplace-category" className="block text-xs font-medium text-muted-foreground">
-            Category
-          </label>
-          <select
-            id="marketplace-category"
-            value={draft.category}
-            onChange={(event) => setDraft({ ...draft, category: event.target.value })}
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-sm text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-          >
-            <option value="">All categories</option>
-            {categories.map((category) => (
-              <option key={category.slug} value={category.slug}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="marketplace-min" className="block text-xs font-medium text-muted-foreground">
-            Minimum commission
-          </label>
-          <select
-            id="marketplace-min"
-            value={draft.minCommissionBps}
-            onChange={(event) => setDraft({ ...draft, minCommissionBps: Number(event.target.value) })}
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-sm text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-          >
-            {MIN_COMMISSIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="marketplace-sort" className="block text-xs font-medium text-muted-foreground">
-            Sort
-          </label>
-          <select
-            id="marketplace-sort"
-            value={draft.sort}
-            onChange={(event) => setDraft({ ...draft, sort: event.target.value as MarketplaceSort })}
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-sm text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-          >
-            {SORTS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sm:col-span-2 lg:col-span-4">
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex min-h-[44px] items-center rounded-md bg-brand-600 px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:opacity-60"
-          >
-            {loading ? "Searching…" : "Search"}
-          </button>
-          {applied.q === "" && applied.category === "" && applied.minCommissionBps === 0 ? null : (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Filtered results. Clear the filters to see everything again.
-            </p>
-          )}
-        </div>
+        <p aria-live="polite" className="mt-2 min-h-[18px] text-small text-text-muted">
+          {status}
+        </p>
       </form>
 
-      <MarketplaceResults
-        items={items}
-        cloudName={cloudName}
-        loading={loading}
-        error={error}
-        hasMore={cursor !== null}
-        onLoadMore={() => {
-          void run(applied, true, cursor)
-        }}
-        onGetLink={setCreating}
-        onRequestAccess={setRequesting}
-      />
+      <div className="pt-4">
+        <MarketplaceResults
+          items={items}
+          categories={categories}
+          cloudName={cloudName}
+          loading={loading}
+          error={error}
+          hasMore={cursor !== null}
+          onLoadMore={() => {
+            void run(applied, true, cursor)
+          }}
+          onGetLink={setCreating}
+          onRequestAccess={setRequesting}
+          onClearFilters={clearFilters}
+        />
+      </div>
 
-      <LinkCreationDialog item={creating} onClose={() => setCreating(null)} />
+      <LinkCreationDialog
+        item={creating}
+        coverUrl={creating === null ? null : productCoverUrl(creating.coverPublicId, cloudName)}
+        onClose={() => setCreating(null)}
+      />
 
       <AccessRequestDialog
         item={requesting}
+        coverUrl={requesting === null ? null : productCoverUrl(requesting.coverPublicId, cloudName)}
         onClose={() => setRequesting(null)}
         onRequested={(productId) => {
           setItems((current) =>

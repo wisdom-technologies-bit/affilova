@@ -17,9 +17,15 @@ import { describe, it, vi } from "vitest"
 // The screenshots are committed under docs/design-review/payouts and the folder
 // is deleted before merge.
 
+// The pathname the shell reads, so a screenshot of /payout-details marks Payout
+// details in the sidebar rather than Overview. The shell decides the current
+// section from the visible path (components/app-shell/navigation.ts), so this is
+// the one thing a review page has to tell it, and each screen sets its own below.
+const navigation = vi.hoisted(() => ({ pathname: "/" }))
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/",
+  usePathname: () => navigation.pathname,
   redirect: vi.fn(),
 }))
 
@@ -350,6 +356,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
     writeFileSync(join(HTML_DIR, "app.css"), css())
     copyBrand()
 
+    navigation.pathname = "/payout-details"
+
     writeScreen(
       "payout-details-no-account",
       "Payout details: no account",
@@ -367,6 +375,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
         ),
       ),
     )
+
+    navigation.pathname = "/payout-details"
 
     writeScreen(
       "payout-details-saved",
@@ -386,6 +396,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
       ),
     )
 
+    navigation.pathname = "/payout-details"
+
     writeScreen(
       "payout-details-frozen",
       "Payout details: frozen after a change",
@@ -403,6 +415,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
         ),
       ),
     )
+
+    navigation.pathname = "/withdrawals"
 
     writeScreen(
       "withdrawals-preview",
@@ -428,6 +442,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
       ),
     )
 
+    navigation.pathname = "/withdrawals"
+
     writeScreen(
       "admin-withdrawals",
       "Admin: withdrawal queue",
@@ -446,6 +462,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
       ),
     )
 
+    navigation.pathname = "/settings"
+
     writeScreen(
       "admin-settings",
       "Admin: payout settings",
@@ -459,6 +477,8 @@ describe.skipIf(process.env.SCREENS !== "1")("the payout screens", () => {
         ),
       ),
     )
+
+    navigation.pathname = "/settings"
 
     writeScreen(
       "admin-blackout",

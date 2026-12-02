@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/app-shell/page-header"
+import { PageHeader } from "@/components/ds/page-header"
 import { MarketplaceBrowser } from "@/components/affiliate/marketplace-browser"
 import type { MarketplaceFilters } from "@/components/affiliate/marketplace-browser"
 import { getCategoriesAction, getMarketplaceAction } from "@/lib/affiliate/read-actions"
@@ -64,11 +64,11 @@ export default async function AffiliateMarketplacePage({
 
   return (
     <>
-      <PageHeader title="Marketplace" />
-      <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
-        Products from vendors who work with affiliates. Choose Get link on a product you may
-        promote, or ask the vendor for access.
-      </p>
+      <PageHeader
+        title="Marketplace"
+        description="Products from vendors who work with affiliates, with what each sale pays you and what it takes to promote it."
+        className="mb-6"
+      />
       <MarketplaceBrowser
         initialPage={initialPage}
         initialError={marketplaceResult.ok ? null : marketplaceResult.error}

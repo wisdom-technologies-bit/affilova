@@ -31,6 +31,9 @@ Command.displayName = CommandPrimitive.displayName
 // input is the visible subject. A command palette has no prose to describe, so the
 // panel says so with `aria-describedby={undefined}` rather than borrowing a
 // sentence from nowhere.
+//
+// Focus return is not written here: the palette renders DialogContent, so it
+// inherits the rule in lib/a11y/focus-return.ts along with every other dialog.
 const CommandDialog = ({ title, children, ...props }: DialogProps & { title: string }) => {
   return (
     <Dialog {...props}>

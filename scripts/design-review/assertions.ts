@@ -56,8 +56,21 @@ export function reviewAssertionScript(): string {
   // paints it once, in Inter, which is what the app does. Nothing is measured on
   // a hidden element, so the layout is unchanged; only the moment of first paint
   // moves.
-  document.documentElement.style.visibility = "hidden";
-  var show = function () { document.documentElement.style.visibility = ""; };
+  //
+  // Guarded, because this script is also injected before the document exists
+  // (Page.addScriptToEvaluateOnNewDocument), where documentElement is still
+  // null. A review page opened from disk has an element by now and hides as
+  // before; an injected copy simply has nothing to hide yet.
+  var root = document.documentElement;
+  if (root && root.style) {
+    root.style.visibility = "hidden";
+  }
+  var show = function () {
+    var node = document.documentElement;
+    if (node && node.style) {
+      node.style.visibility = "";
+    }
+  };
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(show);
   } else {

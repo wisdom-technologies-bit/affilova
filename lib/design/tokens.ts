@@ -375,6 +375,21 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     background: FEATURE_SURFACE,
     minimum: 4.5,
   },
+  // The feature gradient's far stop, which is lighter than the flat feature
+  // surface. A public hero writes white on the gradient, so the lighter stop is
+  // the one that decides the ratio.
+  {
+    name: "Feature gradient text",
+    foreground: FEATURE_FOREGROUND,
+    background: BRAND_800,
+    minimum: 4.5,
+  },
+  {
+    name: "Feature gradient definition line",
+    foreground: FEATURE_FOREGROUND_MUTED,
+    background: BRAND_800,
+    minimum: 4.5,
+  },
   { name: "Control boundary", foreground: BORDER_CONTROL, background: BACKGROUND, minimum: 3 },
   { name: "Focus ring", foreground: BRAND_500, background: BACKGROUND, minimum: 3 },
 ]

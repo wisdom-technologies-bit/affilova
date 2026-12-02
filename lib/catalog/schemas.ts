@@ -8,12 +8,20 @@ import { z } from "zod"
 
 const uuid = z.string().uuid("must be a valid id")
 
+/**
+ * The price range the products table enforces, in kobo: one hundred naira to ten
+ * million naira. Named here because a public page states the same range to a
+ * vendor, and two copies of a limit is how a page starts lying about a form.
+ */
+export const PRICE_MIN_KOBO = 10_000
+export const PRICE_MAX_KOBO = 1_000_000_000
+
 /** Kobo, as an integer. The same range the products table enforces. */
 const kobo = z
   .number()
   .int("must be a whole number of kobo")
-  .min(10_000, "must be at least 10000 kobo")
-  .max(1_000_000_000, "must be at most 1000000000 kobo")
+  .min(PRICE_MIN_KOBO, "must be at least 10000 kobo")
+  .max(PRICE_MAX_KOBO, "must be at most 1000000000 kobo")
 
 /** The keys a vendor may set. Unknown keys are refused, not ignored. */
 export const productFieldsSchema = z

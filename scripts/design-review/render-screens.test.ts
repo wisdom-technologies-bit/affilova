@@ -251,6 +251,10 @@ const LINKS: LinkStat[] = [
     alias: null,
     label: "Instagram story",
     productTitle: "The Calm Notebook",
+    // The fixture has no Cloudinary account, so the covers it shows are the
+    // repository's own photographs: a row with a real 56px thumbnail, and rows
+    // without one, which is the two states the row has.
+    coverUrl: "/images/photography/tablet-reading.jpg",
     status: "active",
     clicks: 812,
     uniqueClicks: 590,
@@ -263,6 +267,7 @@ const LINKS: LinkStat[] = [
     alias: "focus-newsletter",
     label: "Newsletter",
     productTitle: "The Focus Planner",
+    coverUrl: "/images/photography/creator-desk.jpg",
     status: "active",
     clicks: 322,
     uniqueClicks: 241,
@@ -275,6 +280,7 @@ const LINKS: LinkStat[] = [
     alias: null,
     label: "Old thread",
     productTitle: "Freelance invoice templates",
+    coverUrl: null,
     status: "archived",
     clicks: 150,
     uniqueClicks: 75,

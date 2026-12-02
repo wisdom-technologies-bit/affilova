@@ -108,6 +108,7 @@ const LINK: LinkStat = {
   alias: null,
   label: "Story",
   productTitle: "Calm notebook",
+  coverUrl: null,
   status: "active",
   clicks: 12,
   uniqueClicks: 9,

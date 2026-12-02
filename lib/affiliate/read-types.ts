@@ -63,6 +63,16 @@ export interface LinkStat {
   alias: string | null
   label: string | null
   productTitle: string
+  /**
+   * The product's cover, as a URL the row can draw, or null.
+   *
+   * It is built on the server by lib/affiliate/media.ts from the cover image's
+   * public id, so the browser receives a string it can put in `src` and nothing
+   * else: no public id to assemble, no cloud name, no rule about what a public id
+   * may contain. A product with no cover, or a deployment with no Cloudinary
+   * account, gives null and the row draws its designed block instead.
+   */
+  coverUrl: string | null
   status: "active" | "archived"
   clicks: number
   uniqueClicks: number

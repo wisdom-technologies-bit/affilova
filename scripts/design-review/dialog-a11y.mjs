@@ -18,7 +18,8 @@ import { join } from "node:path"
 //   * does it have a description, or say it has none;
 //   * does Tab stay inside the dialog, and does the walk reach the close button
 //     and the panel's own controls;
-//   * does Escape close it, and does focus come back to the button that opened it.
+//   * does Escape close it, and does focus come back to the button that opened it;
+//   * does the panel's Cancel button close it, and does focus come back there too.
 //
 // It needs a route to mount the dialogs on, and no route is committed for this.
 // The script writes `app/dialog-a11y-proof/page.tsx` itself, builds the app,
@@ -511,7 +512,7 @@ try {
         .join(", "),
     )
 
-    // Escape closes, and Radix puts focus back on the trigger.
+    // Escape closes, and the panel puts focus back on the button that opened it.
     await send("Input.dispatchKeyEvent", {
       type: "keyDown",
       key: "Escape",
@@ -540,7 +541,57 @@ try {
     record(
       `${dialog.label}: focus returns to the button that opened it`,
       returned === true,
-      returned ? "focus on the trigger" : `focus is on ${active}`, 
+      returned ? "focus on the opener" : `focus is on ${active}`,
+    )
+
+    // The second path out of a dialog: its own Cancel button, which unmounts the
+    // panel the same way Escape does. A dialog that only returns focus on Escape is
+    // a dialog that still drops a mouse user on <body>.
+    await openDialog(dialog.button)
+
+    const cancelled = await evaluate(`(function () {
+      var panel = document.querySelector('[role="dialog"]')
+      if (panel === null) return null
+      var buttons = Array.prototype.slice.call(panel.querySelectorAll('button'))
+      var cancel = buttons.filter(function (button) {
+        return (button.textContent || '').trim() === 'Cancel'
+      })[0]
+      if (cancel === undefined) {
+        return { clicked: false, names: buttons.map(function (button) {
+          return (button.textContent || '').trim()
+        }) }
+      }
+      cancel.click()
+      return { clicked: true, names: [] }
+    })()`)
+
+    await sleep(500)
+
+    const closedByCancel = await evaluate(`document.querySelector('[role="dialog"]') === null`)
+    const afterCancel = await evaluate(`(function () {
+      var node = document.activeElement
+      if (node === null) return "none"
+      return node.tagName.toLowerCase() + (node.id === "" ? "" : "#" + node.id)
+    })()`)
+    const returnedAfterCancel = await evaluate(
+      `document.activeElement !== null && document.activeElement.id === ${JSON.stringify(dialog.button)}`,
+    )
+
+    record(
+      `${dialog.label}: the Cancel button closes it`,
+      cancelled !== null && cancelled.clicked === true && closedByCancel === true,
+      cancelled === null
+        ? "no panel"
+        : cancelled.clicked === false
+          ? `no Cancel button: ${JSON.stringify(cancelled.names)}`
+          : closedByCancel
+            ? "closed"
+            : "still open",
+    )
+    record(
+      `${dialog.label}: focus returns to the button that opened it after Cancel`,
+      returnedAfterCancel === true,
+      returnedAfterCancel ? "focus on the opener" : `focus is on ${afterCancel}`,
     )
 
     // The keyboard proof, written out in order.

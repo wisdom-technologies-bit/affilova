@@ -2,32 +2,25 @@
 
 import type React from "react"
 
-import { useEffect, Suspense } from "react"
+import { Suspense } from "react"
+
 import GlobalLoadingIndicator from "@/components/global-loading-indicator"
 
-function LoadingIndicatorWrapper() {
-  return <GlobalLoadingIndicator />
-}
+// The one client boundary the root layout needs.
+//
+// It exists because GlobalLoadingIndicator reads the route with useSearchParams,
+// which needs a Suspense boundary above it. The wrapper does nothing else: an
+// earlier version also ran an effect that removed a "built with v0" badge and
+// logged to the console on every page in production. The badge cannot appear
+// (globals.css hides anything matching the v0 attribute selectors) and the log
+// was noise, so the effect is gone and the component is only a Suspense frame.
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
-  useEffect(() => {
-    const removeV0Badge = () => {
-      const badge = document.querySelector('div[style*="v0"], div[aria-label*="v0"], .v0-badge')
-      if (badge && badge.parentNode) {
-        badge.parentNode.removeChild(badge)
-        console.log("Removed the built-with badge")
-      }
-    }
-
-    removeV0Badge()
-    setTimeout(removeV0Badge, 1500)
-  }, [])
-
   return (
     <>
       {children}
       <Suspense fallback={null}>
-        <LoadingIndicatorWrapper />
+        <GlobalLoadingIndicator />
       </Suspense>
     </>
   )

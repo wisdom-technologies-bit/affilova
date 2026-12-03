@@ -38,6 +38,9 @@ export function PublicHeader({ currentPath }: { currentPath: string }) {
         <Link
           href="/"
           aria-label="Affilova home"
+          // The wordmark is the link home, so on the home page it is the current
+          // page and says so. On every other page it is a way back.
+          aria-current={currentPath === "/" ? "page" : undefined}
           className="focus-ring inline-flex min-h-11 items-center rounded-sm"
         >
           <Logo variant="horizontal" tone="light" className="h-8 w-auto" />

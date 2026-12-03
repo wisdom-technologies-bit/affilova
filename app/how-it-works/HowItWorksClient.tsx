@@ -1,7 +1,6 @@
 import Link from "next/link"
 
-import GlobalFooter from "@/components/global-footer"
-import { Logo } from "@/components/brand/logo"
+import { PublicShell } from "@/components/public/public-shell"
 import {
   COMMISSION_HOLD_DAYS,
   COMMISSION_RANGE_PERCENT,
@@ -16,12 +15,10 @@ import {
 // The public explanation of the product. Every statement here describes
 // something the app does today; nothing on this page promises a feature, a
 // payout schedule, a statistic or a figure that is not in the code.
-
-const NAV_LINKS = [
-  { name: "How It Works", href: "/how-it-works" },
-  { name: "About", href: "/about" },
-  { name: "Contact", href: "/contact" },
-]
+//
+// The header and the footer are the public shell's, not this file's: the same
+// five links and the same legal column as /pricing and the home page, so a
+// visitor cannot tell which pages were rebuilt first.
 
 const ROLES = [
   {
@@ -90,47 +87,8 @@ const FAQ = [
 
 export default function HowItWorksClient() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Header */}
-      <header className="border-b border-border">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <Link href="/" aria-label="Affilova home" className="inline-flex">
-            <Logo variant="horizontal" className="h-8 w-auto" />
-          </Link>
-
-          <nav className="flex items-center gap-1 text-sm">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={link.href === "/how-it-works" ? "page" : undefined}
-                className={`rounded-md px-3 py-2 transition-colors duration-150 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
-                  link.href === "/how-it-works" ? "font-medium text-brand-700" : "text-slate-600"
-                }`}
-              >
-                {link.name}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2 text-sm">
-            <Link
-              href="/sign-in"
-              className="rounded-md px-3 py-2 text-slate-700 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/sign-up"
-              className="rounded-md bg-brand-500 px-4 py-2 font-medium text-white transition-colors duration-150 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-            >
-              Get started
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-3xl px-6">
+    <PublicShell currentPath="/how-it-works">
+      <div className="mx-auto w-full max-w-3xl px-6">
         {/* What Affilova is */}
         <section className="py-14 sm:py-20">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">How it works</p>
@@ -221,9 +179,8 @@ export default function HowItWorksClient() {
             </Link>
           </div>
         </section>
-      </main>
+      </div>
 
-      <GlobalFooter />
-    </div>
+    </PublicShell>
   )
 }

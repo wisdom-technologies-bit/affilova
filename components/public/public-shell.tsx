@@ -1,14 +1,15 @@
 import type { ReactNode } from "react"
 
-import GlobalFooter from "@/components/global-footer"
-
+import { PublicFooter } from "./public-footer"
 import { PublicHeader } from "./public-header"
 
 // The frame the three new public pages sit in.
 //
-// Header, one main landmark, the shared footer. The skip link is the first thing
-// in the tab order and is visible only when it has focus, so a keyboard user can
-// jump the five header links on every page without seeing it otherwise.
+// Header, one main landmark, the shared public footer. The header and the footer
+// are server components, so a public page hydrates only the menu button and the
+// one or two islands its own body needs. The skip link is the first thing in the
+// tab order and is visible only when it has focus, so a keyboard user can jump
+// the five header links on every page without seeing it otherwise.
 //
 // main carries tabIndex={-1} because a skip link has to move focus, not just the
 // scroll position: without it the browser scrolls and leaves focus where it was,
@@ -30,7 +31,7 @@ export function PublicShell({ currentPath, children }: { currentPath: string; ch
         {children}
       </main>
 
-      <GlobalFooter />
+      <PublicFooter />
     </div>
   )
 }

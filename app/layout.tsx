@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 
+import { appUrl } from "@/lib/identity/app-urls"
 import { TOKENS } from "@/lib/design/tokens"
 
 import ClientWrapper from "./ClientWrapper"
@@ -13,22 +14,39 @@ const inter = Inter({
   display: "swap",
 })
 
+// The default metadata for anything that does not set its own.
+//
+// `metadataBase` comes from the site URL helper, so a relative Open Graph image
+// resolves against the host the deployment is configured for instead of a domain
+// typed into this file. What used to be here was a preview address on a hosting
+// provider, which pointed search engines at the wrong host.
+//
+// There is no `alternates` block here on purpose: a root layout's value is
+// inherited by every page that does not declare its own, which would tell search
+// engines that /sign-in, /pricing and the dashboards are all the home page. Each
+// public page declares its own from the same helper (lib/public/metadata.ts), and
+// the pages outside that set are not indexed.
+const SITE_NAME = "Affilova"
+const TITLE = "Affilova: a marketplace for digital products"
+const DESCRIPTION =
+  "Vendors list a digital product and set the commission. Affiliates share a tracked link and earn it when the sale is paid."
+
 export const metadata: Metadata = {
-  title: "Affilova",
-  description:
-    "The premier affiliate marketplace connecting vendors and affiliates. Sell digital products, manage your affiliate program, and earn competitive commissions with Affilova.",
+  metadataBase: new URL(appUrl("public", "/")),
+  title: TITLE,
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
   openGraph: {
-    title: "Affilova - Affiliate Marketplace Platform",
-    description:
-      "The premier affiliate marketplace connecting vendors and affiliates. Sell digital products, manage your affiliate program, and earn competitive commissions.",
     type: "website",
-    url: "https://affilova.vercel.app",
-    siteName: "Affilova",
+    url: appUrl("public", "/"),
+    siteName: SITE_NAME,
+    title: TITLE,
+    description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Affilova - Affiliate Marketplace Platform",
-    description: "The premier affiliate marketplace connecting vendors and affiliates.",
+    title: TITLE,
+    description: DESCRIPTION,
   },
 }
 

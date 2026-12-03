@@ -303,12 +303,21 @@ describe("Receipt", () => {
     expect(html).toContain("noPrint")
   })
 
-  it("prints the configured legal entity and registration number, and no address while it is empty", () => {
+  it("prints the legal identity from lib/site-config.ts, address included only when it is set", () => {
     const html = render(createElement(Receipt, { detail: DETAIL }))
 
-    expect(html).toContain("WISDOM TECHNOLOGIES LIMITED")
-    expect(html).toContain("Registration RC 9107303")
-    expect(LEGAL.registeredAddress).toBe("")
+    // Read from the configuration rather than typed again here: the receipt is
+    // the record of a payment, so its entity, registration number and address
+    // have to be the ones the site is configured with, and a second copy in a
+    // test would pass while the receipt printed something else.
+    expect(html).toContain(LEGAL.entityName)
+    expect(html).toContain(`Registration ${LEGAL.registrationNumber}`)
+
+    if (LEGAL.registeredAddress.trim() === "") {
+      expect(html).not.toContain("Registration " + LEGAL.registrationNumber + " · ")
+    } else {
+      expect(html).toContain(LEGAL.registeredAddress)
+    }
   })
 })
 

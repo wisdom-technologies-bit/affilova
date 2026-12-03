@@ -79,6 +79,15 @@ describe("the feature card's count-up", () => {
 
   it("counts up when motion is allowed, and leaves the real amount in the markup", async () => {
     mockMatchMedia(false)
+
+    // The clock is faked rather than waited on. The component reads
+    // performance.now() when the effect starts and compares it with the timestamp
+    // the frame is handed, so a real clock makes the first frame's progress depend
+    // on how long the machine took to reach it: on a slow run the animation is
+    // already over and this test fails for no reason. Pinning both ends makes it
+    // a statement about the arithmetic instead of about the machine.
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0)
+
     const callbacks: FrameRequestCallback[] = []
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
       callbacks.push(callback)
@@ -93,8 +102,10 @@ describe("the feature card's count-up", () => {
     // The first frame of the count is a small number; the real figure is still
     // in the document, sized by the same box, so a screen reader and the layout
     // both keep it.
+    // 300ms into the 600ms count: halfway, so the digits are still moving.
+    clock.mockReturnValue(300)
     await act(async () => {
-      callbacks.shift()?.(1_000)
+      callbacks.shift()?.(300)
     })
 
     expect(container.textContent).toContain(formatNaira(KOBO))
@@ -102,8 +113,10 @@ describe("the feature card's count-up", () => {
 
     // Run the clock past the 600ms and the digits settle on the real amount,
     // with the overlay removed.
+    // Past the end: the digits settle on the real amount.
+    clock.mockReturnValue(700)
     await act(async () => {
-      callbacks.shift()?.(1_600)
+      callbacks.shift()?.(700)
     })
 
     expect(container.textContent).toBe(formatNaira(KOBO))

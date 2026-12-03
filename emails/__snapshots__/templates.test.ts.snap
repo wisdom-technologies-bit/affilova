@@ -24,7 +24,7 @@ You are receiving this because an administrator asked for a test from the Affilo
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "affiliate_commission": "You earned a commission
 
 Your link led to a sale of Instagram Growth Playbook on order AFV-2026-000142.
@@ -51,7 +51,7 @@ You are receiving this because your affiliate link led to a sale on Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "purchase_receipt": "Payment received
 
 Order AFV-2026-000142 is paid. The link below opens your downloads.
@@ -86,7 +86,7 @@ You are receiving this because you bought this product on Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "refund_notice": "Your refund was issued
 
 Order AFV-2026-000142 for Instagram Growth Playbook was refunded.
@@ -115,7 +115,7 @@ You are receiving this because you bought this product on Affilova and it was re
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "step_up_code": "Your confirmation code
 
 Use this code to request a withdrawal:
@@ -132,7 +132,7 @@ You are receiving this because a confirmation code was requested for your Affilo
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "supabase_change_email": "Confirm your new email address
 
 We received a request to change the email address on your Affilova account to {{ .NewEmail }}.
@@ -147,7 +147,7 @@ You are receiving this because the email address on your Affilova account is bei
 
 Questions? Write to hello@affilova.com or use the contact page {{ .SiteURL }}/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "supabase_confirm_signup": "Confirm your email address
 
 Thanks for signing up to Affilova. Confirm {{ .Email }} to finish creating your account.
@@ -162,7 +162,7 @@ You are receiving this because this address was used to sign up to Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page {{ .SiteURL }}/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "supabase_magic_link": "Your sign-in link
 
 Use this link to sign in to Affilova. The link can only be used once.
@@ -177,7 +177,7 @@ You are receiving this because a sign-in link was requested for this address.
 
 Questions? Write to hello@affilova.com or use the contact page {{ .SiteURL }}/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "supabase_reset_password": "Reset your password
 
 We received a request to reset the password for your Affilova account. Choose a new password with the button below.
@@ -192,7 +192,7 @@ You are receiving this because a password reset was requested for this address.
 
 Questions? Write to hello@affilova.com or use the contact page {{ .SiteURL }}/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "vat_reminder": "A VAT return is due soon
 
 The VAT return for September 2026 is due on 21 October 2026.
@@ -223,7 +223,7 @@ You are receiving this because your account has the finance or admin role.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "vat_reminder_overdue": "A VAT return is overdue
 
 The VAT return for September 2026 is due on 21 October 2026.
@@ -254,7 +254,7 @@ You are receiving this because your account has the finance or admin role.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "vendor_sale": "You made a sale
 
 Instagram Growth Playbook sold on order AFV-2026-000142.
@@ -285,7 +285,7 @@ You are receiving this because you sell on Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "withdrawal_notice": "Your withdrawal was paid
 
 The transfer to your payout account has been sent.
@@ -312,7 +312,7 @@ You are receiving this because you requested a withdrawal from your Affilova bal
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "withdrawal_notice_failed": "Your withdrawal did not go through
 
 The transfer could not be completed.
@@ -339,7 +339,7 @@ You are receiving this because you requested a withdrawal from your Affilova bal
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "withdrawal_notice_rejected": "Your withdrawal was not approved
 
 We reviewed this request and did not approve it.
@@ -366,7 +366,7 @@ You are receiving this because you requested a withdrawal from your Affilova bal
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
   "withdrawal_notice_reversed": "Your withdrawal was reversed
 
 The transfer was sent back before it reached your account.
@@ -393,6 +393,6 @@ You are receiving this because you requested a withdrawal from your Affilova bal
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)",
+[legal identity line]",
 }
 `;

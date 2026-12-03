@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { LEGAL, legalIdentityLine } from "@/lib/site-config"
+
 import {
   affiliateCommissionEmail,
   escapeHtml,
@@ -14,6 +16,21 @@ const branding = {
 }
 
 const HOSTILE = `<script>alert("x")</script> O'Brien & "Co"`
+
+/**
+ * The legal identity line, replaced with a marker before it reaches a snapshot.
+ *
+ * The line is built from lib/site-config.ts, so it belongs to the configuration
+ * rather than to the message: the registered address was filled in once and every
+ * text snapshot broke, which is a snapshot recording a constant instead of the
+ * email. The committed snapshots still hold every other word, and the second test
+ * below asserts the real line is present, so nothing is loosened.
+ */
+const LEGAL_LINE = legalIdentityLine(LEGAL)
+
+function withoutLegalLine(text: string): string {
+  return LEGAL_LINE === "" ? text : text.split(LEGAL_LINE).join("[legal identity line]")
+}
 
 describe("email templates", () => {
   it("escapes a hostile product title in the HTML and keeps it readable in the text", () => {
@@ -129,8 +146,8 @@ describe("email templates", () => {
     expect(vendor.text).not.toContain("buyer@example.com")
   })
 
-  it("snapshots the text versions", () => {
-    expect(
+  it("closes every message with the legal identity from lib/site-config.ts", () => {
+    const messages = [
       purchaseReceiptEmail({
         orderNumber: "AFV-2026-000142",
         productTitle: "Instagram Growth Playbook",
@@ -139,10 +156,7 @@ describe("email templates", () => {
         accessUrl: "https://affilova.example/access/token.sig",
         refundWindowHours: 72,
         branding,
-      }).text,
-    ).toMatchSnapshot()
-
-    expect(
+      }),
       vendorSaleEmail({
         orderNumber: "AFV-2026-000142",
         productTitle: "Instagram Growth Playbook",
@@ -150,26 +164,78 @@ describe("email templates", () => {
         vendorNetKobo: 2_000_000,
         heldUntil: "2026-11-25T10:00:00.000Z",
         branding,
-      }).text,
-    ).toMatchSnapshot()
-
-    expect(
+      }),
       affiliateCommissionEmail({
         orderNumber: "AFV-2026-000142",
         productTitle: "Instagram Growth Playbook",
         commissionKobo: 500_000,
         heldUntil: "2026-11-25T10:00:00.000Z",
         branding,
-      }).text,
-    ).toMatchSnapshot()
-
-    expect(
+      }),
       refundNoticeEmail({
         orderNumber: "AFV-2026-000142",
         productTitle: "Instagram Growth Playbook",
         amountKobo: 2_500_000,
         branding,
-      }).text,
+      }),
+    ]
+
+    for (const message of messages) {
+      expect(message.text).toContain(LEGAL_LINE)
+      expect(message.text).toContain(LEGAL.entityName)
+      expect(message.text).toContain(LEGAL.registrationNumber)
+    }
+  })
+
+  it("snapshots the text versions", () => {
+    expect(
+      withoutLegalLine(
+        purchaseReceiptEmail({
+          orderNumber: "AFV-2026-000142",
+          productTitle: "Instagram Growth Playbook",
+          amountKobo: 2_500_000,
+          paidAt: "2026-11-18T10:00:00.000Z",
+          accessUrl: "https://affilova.example/access/token.sig",
+          refundWindowHours: 72,
+          branding,
+        }).text,
+      ),
+    ).toMatchSnapshot()
+
+    expect(
+      withoutLegalLine(
+        vendorSaleEmail({
+          orderNumber: "AFV-2026-000142",
+          productTitle: "Instagram Growth Playbook",
+          amountKobo: 2_500_000,
+          vendorNetKobo: 2_000_000,
+          heldUntil: "2026-11-25T10:00:00.000Z",
+          branding,
+        }).text,
+      ),
+    ).toMatchSnapshot()
+
+    expect(
+      withoutLegalLine(
+        affiliateCommissionEmail({
+          orderNumber: "AFV-2026-000142",
+          productTitle: "Instagram Growth Playbook",
+          commissionKobo: 500_000,
+          heldUntil: "2026-11-25T10:00:00.000Z",
+          branding,
+        }).text,
+      ),
+    ).toMatchSnapshot()
+
+    expect(
+      withoutLegalLine(
+        refundNoticeEmail({
+          orderNumber: "AFV-2026-000142",
+          productTitle: "Instagram Growth Playbook",
+          amountKobo: 2_500_000,
+          branding,
+        }).text,
+      ),
     ).toMatchSnapshot()
   })
 })

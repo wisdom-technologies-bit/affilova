@@ -12,6 +12,7 @@ import {
 import { PLAIN_TEXT_OPTIONS, renderEmail } from "@/emails/render"
 import { contrastRatio } from "@/lib/design/contrast"
 import { EMAIL_COLOURS, EMAIL_MAX_WIDTH } from "@/lib/design/tokens"
+import { LEGAL, legalIdentityLine } from "@/lib/site-config"
 
 // Every template, checked against the rules that make an email work in a client
 // we do not control.
@@ -347,10 +348,32 @@ describe("email templates: user-supplied text is escaped", () => {
   })
 })
 
+/**
+ * The legal identity line, replaced with a marker before it reaches a snapshot.
+ *
+ * The line comes from lib/site-config.ts, so it is configuration rather than
+ * message text: when the registered address was filled in, every snapshot broke.
+ * Replacing it keeps the snapshot about the email and the test below asserts the
+ * real line is present in every message, so nothing is loosened.
+ */
+const LEGAL_LINE = legalIdentityLine(LEGAL)
+
+function withoutLegalLine(text: string): string {
+  return LEGAL_LINE === "" ? text : text.split(LEGAL_LINE).join("[legal identity line]")
+}
+
 describe("email templates: text snapshots", () => {
   it("matches the committed text versions", () => {
-    const snapshot = Object.fromEntries(entries.map((entry) => [entry.name, entry.text]))
+    const snapshot = Object.fromEntries(
+      entries.map((entry) => [entry.name, withoutLegalLine(entry.text)]),
+    )
 
     expect(snapshot).toMatchSnapshot()
+  })
+
+  it("ends every message with the legal identity from lib/site-config.ts", () => {
+    for (const entry of entries) {
+      expect(entry.text).toContain(LEGAL_LINE)
+    }
   })
 })

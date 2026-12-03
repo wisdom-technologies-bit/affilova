@@ -276,7 +276,7 @@ shows a number that is not a constant, a computed example or a numbered step.
 
 | Not a roadmap: each of these is in the code today, and each has a line in the register behind it. | The six rows below, each proven in this section |
 | A staff account cannot reach the admin area without a second factor, and the session is checked again on the way in. | `lib/identity/mfa-actions.ts:27`; `lib/identity/mfa.ts:216` (`currentLevel !== "aal2"` refuses) |
-| A withdrawal needs a code sent to the account's email, and the code works once. | `supabase/migrations/20261123000100_payout_controls.sql:25` (`step_up_codes`); `supabase/migrations/20261122000100_payouts.sql:1169` (no transfer is released without a code) |
+| A withdrawal needs a code sent to the account's email before the transfer is released. | `supabase/migrations/20261123000100_payout_controls.sql:25` (`step_up_codes`); `supabase/migrations/20261122000100_payouts.sql:1169` (no transfer is released without a code) |
 | A download link has an expiry, and the product's own download limit applies to it. | `supabase/migrations/20261116000200_commerce_core.sql:305` (`expires_at` on the download token), `:974` (the expiry is computed); `supabase/migrations/20261114000100_catalog.sql:144-145` (`max_downloads`) |
 | Every product file is scanned, and every product is reviewed before it appears in the marketplace. | `supabase/migrations/20261115000100_malware_scanning.sql:39`, `:687`; `supabase/migrations/20261114000100_catalog.sql:150-151` |
 | A refund is written back to the ledger, and the buyer's download stops working. | `supabase/migrations/20261116000200_commerce_core.sql:1859-1861` (a full refund only), `:1921-1925` (`revoked_at` with reason `refund`) |

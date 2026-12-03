@@ -211,7 +211,7 @@ const CARE_FACTS: readonly { icon: IconComponent; title: string; body: string }[
   {
     icon: Receipt,
     title: "An emailed code for a withdrawal",
-    body: "A withdrawal needs a code sent to the account's email, and the code works once.",
+    body: "A withdrawal needs a code sent to the account's email before the transfer is released.",
   },
   {
     icon: Package,

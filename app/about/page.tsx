@@ -32,7 +32,7 @@ export default function AboutPage() {
         <div className="grid md:grid-cols-2 gap-12">
           <Card className="border-0 shadow-lg">
             <CardHeader>
-              <Target className="w-12 h-12 text-green-600 mb-4" />
+              <Target className="w-12 h-12 text-brand-700 mb-4" />
               <CardTitle className="text-2xl">Our Mission</CardTitle>
             </CardHeader>
             <CardContent>
@@ -160,7 +160,7 @@ export default function AboutPage() {
 
             <Card className="border-0 shadow-lg">
               <CardHeader>
-                <TrendUp className="w-10 h-10 text-green-600 mb-2" />
+                <TrendUp className="w-10 h-10 text-brand-700 mb-2" />
                 <CardTitle>Advanced Analytics</CardTitle>
               </CardHeader>
               <CardContent>
@@ -228,21 +228,21 @@ export default function AboutPage() {
       <section className="bg-brand-900 py-16">
         <div className="container mx-auto px-4 text-center">
           <h2 className="text-3xl font-bold text-white mb-4">Ready to Get Started?</h2>
-          <p className="text-green-100 text-lg mb-8 max-w-2xl mx-auto">
+          <p className="text-brand-100 text-lg mb-8 max-w-2xl mx-auto">
             Whether you're a vendor looking to scale your business or an affiliate ready to earn, Affilova provides the
             tools and support you need to succeed.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/sign-up">
-              <Button size="lg" className="bg-white text-green-600 hover:bg-gray-100">
+              <Button size="lg" className="bg-white text-brand-700 hover:bg-gray-100">
                 Start as Vendor
               </Button>
             </Link>
             <Link href="/sign-up">
               <Button
                 size="lg"
-                variant="outline"
-                className="border-white text-white hover:bg-white hover:text-green-600"
+                variant="ghost"
+                className="border border-white/70 text-white hover:bg-white/10 hover:text-white"
               >
                 Join as Affiliate
               </Button>

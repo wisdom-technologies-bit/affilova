@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 
-import GlobalFooter from "@/components/global-footer"
-
+import { PublicFooter } from "./public-footer"
 import { PublicHeader } from "./public-header"
 
 // The frame the three new public pages sit in.
@@ -30,7 +29,7 @@ export function PublicShell({ currentPath, children }: { currentPath: string; ch
         {children}
       </main>
 
-      <GlobalFooter />
+      <PublicFooter />
     </div>
   )
 }

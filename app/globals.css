@@ -344,6 +344,17 @@
     text-wrap: pretty;
   }
 
+  /* The home page's one display size, fluid between a phone and a desktop:
+     40px at 390, 56px from about 1270. Tight tracking, because a display line
+     at this size is read as a shape before it is read as words. The three
+     fixed sizes in the scale stay the default everywhere else. */
+  .text-hero {
+    font-size: clamp(40px, 4.4vw, 56px);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    font-weight: 600;
+  }
+
   /* Container widths, by kind of page. */
   .container-dashboard {
     @apply mx-auto w-full max-w-dashboard px-6;
@@ -417,6 +428,17 @@
   }
 }
 
+@keyframes section-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes marker-pulse {
   0% {
     transform: scale(1);
@@ -458,6 +480,14 @@
     transform-box: fill-box;
     transform-origin: center;
     animation: marker-pulse 2.6s ease-out infinite;
+  }
+
+  /* A section's entrance on a public page: 12px up and faded in, once, on load.
+     Opacity and transform only, so nothing is laid out twice and the cumulative
+     layout shift stays at zero. Never applied to the hero, whose image is the
+     LCP element: a hero that fades in measures its LCP at the end of the fade. */
+  .section-rise {
+    animation: section-rise 420ms cubic-bezier(0.2, 0, 0.2, 1) both;
   }
 }
 

@@ -14,10 +14,12 @@
 // build on a wildcard import of Phosphor, on a barrel import of the icon package,
 // and on a remaining lucide-react import anywhere in the source.
 //
-// What this module cannot do is keep the set out of one shared chunk. The icons
-// are used across many routes, so the production build puts them in a chunk every
-// page loads, and Phosphor carries six weights per icon. The measured cost is in
-// docs/icons.md: about 36 KB compressed, once, for the whole set.
+// This module is the whole set, so importing anything from it ships the whole
+// set: the measured cost is in docs/icons.md. A client component on a public
+// page must not import from here; it builds the one or two icons it needs with
+// `createIcon` from ./icon-base.ts, which is what components/ds/icons-client.ts
+// does. Dashboards, which are behind a sign-in and use most of the set anyway,
+// keep importing from here.
 //
 // The rules:
 //
@@ -120,62 +122,14 @@ import { WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr/WhatsappLogo"
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning"
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X"
 import { XLogoIcon } from "@phosphor-icons/react/dist/ssr/XLogo"
-import type { Icon as PhosphorIcon, IconProps as PhosphorIconProps, IconWeight } from "@phosphor-icons/react"
-import { createElement, type ComponentType } from "react"
 
-/** The three sizes an icon may be drawn at, in px. */
-export const ICON_SIZE = { sm: 16, md: 20, lg: 24 } as const
+import { createIcon } from "./icon-base"
 
-export type IconSize = keyof typeof ICON_SIZE
-
-export interface IconProps
-  extends Omit<PhosphorIconProps, "size" | "weight" | "alt" | "aria-hidden" | "role"> {
-  /** A size token, not a class. Defaults to `sm` (16px). */
-  size?: IconSize
-  /** Overrides the weight the size and the tone would otherwise choose. */
-  weight?: IconWeight
-  /**
-   * The icon carries meaning that is not in the surrounding text, so it is
-   * exposed as an image with this name. Leave it out for a decorative icon.
-   */
-  label?: string
-  /**
-   * The status the icon stands for. Setting it draws the icon in `fill`, so the
-   * meaning survives in greyscale, and it is the only way to get a filled icon.
-   */
-  tone?: "success" | "warning" | "danger" | "info"
-}
-
-/** What every icon in this module is: a component that takes an `IconProps`. */
-export type IconComponent = ComponentType<IconProps>
-
-function weightFor(size: IconSize, tone: IconProps["tone"]): IconWeight {
-  if (tone !== undefined) {
-    return "fill"
-  }
-
-  return size === "sm" ? "bold" : "regular"
-}
-
-function createIcon(Base: PhosphorIcon): IconComponent {
-  function Icon({ size = "sm", weight, label, tone, ...rest }: IconProps) {
-    const resolvedWeight = weight ?? weightFor(size, tone)
-
-    return createElement(Base, {
-      ...rest,
-      size: ICON_SIZE[size],
-      weight: resolvedWeight,
-      alt: label,
-      role: label === undefined ? undefined : "img",
-      "aria-hidden": label === undefined ? true : undefined,
-      focusable: "false",
-    })
-  }
-
-  Icon.displayName = Base.displayName?.replace(/Icon$/, "") ?? "Icon"
-
-  return Icon
-}
+// The factory lives in ./icon-base.ts so a client island can build one icon
+// without importing this module: importing anything from here puts all
+// seventy-five in that island's chunk. Everything below is the set itself.
+export { createIcon, ICON_SIZE } from "./icon-base"
+export type { IconComponent, IconProps, IconSize } from "./icon-base"
 
 // Navigation and structure.
 export const Archive = /* @__PURE__ */ createIcon(ArchiveIcon)

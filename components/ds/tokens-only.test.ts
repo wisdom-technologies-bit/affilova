@@ -42,6 +42,10 @@ const ALLOWED_HEX = new Map<string, string>([
     "components/auth/google-button.tsx",
     "The Google sign-in mark must be drawn in Google's own four brand colours.",
   ],
+  [
+    "app/global-error.tsx",
+    "The error page replaces the whole document, so the stylesheet is not loaded and inline styles need literal colours. The test below checks each one against the token it copies.",
+  ],
 ])
 
 /** Paths that are documentation of the system rather than a use of it. */
@@ -56,7 +60,6 @@ const NOT_SCANNED = ["app/hosts/admin/design", "components/design-guide"]
  * licence.
  */
 const LEGACY_SHADOWS = new Map<string, string>([
-  ["app/HomePageClient.tsx", "The public home page: restyled in its own pass."],
   ["app/about/page.tsx", "A public marketing page: restyled in its own pass."],
   ["components/commerce/purchase-card.tsx", "The checkout receipt, outside this pass."],
   ["components/ui/button-group.tsx", "A shadcn primitive with a 1px decorative shadow."],
@@ -231,6 +234,25 @@ describe("the source uses tokens, not colours", () => {
     const stale = [...LEGACY_SHADOWS.keys()].filter((path) => matchesIn(path, SHADOW).length === 0)
 
     expect(stale).toEqual([])
+  })
+
+  it("keeps the error page's literal colours identical to the tokens they copy", async () => {
+    const tokens = await import("@/lib/design/tokens")
+    const source = readFileSync(join(ROOT, "app/global-error.tsx"), "utf8")
+
+    const pairs: [string, string][] = [
+      ["background", tokens.BACKGROUND.hex],
+      ["ink", tokens.INK.hex],
+      ["surfaceSubtle", tokens.SURFACE_SUBTLE.hex],
+      ["textMuted", tokens.TEXT_MUTED.hex],
+      ["textSubtle", tokens.TEXT_SUBTLE.hex],
+      ["brand600", tokens.BRAND_600.hex],
+      ["brand700", tokens.BRAND_700.hex],
+    ]
+
+    for (const [name, hex] of pairs) {
+      expect(source, `${name} has drifted from its token`).toContain(`${name}: "${hex}"`)
+    }
   })
 
   it("never sets text in a gradient", () => {

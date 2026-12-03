@@ -3,7 +3,7 @@
 import Link from "next/link"
 
 import { Logo } from "@/components/brand/logo"
-import { MagnifyingGlass, SignOut } from "@/components/ds/icons"
+import { MagnifyingGlass, SignOut } from "@/components/ds/icons-client"
 import { Button } from "@/components/ui/button"
 
 // The 404, on any host.

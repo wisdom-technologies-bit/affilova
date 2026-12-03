@@ -200,6 +200,113 @@ changes a constant, renders each page again and fails if the page did not change
 | When can I withdraw, and what does it cost? | From ₦5,000, 2% at least ₦50 and capped at ₦2,000, sent Monday to Friday | `lib/site-config.ts:51`, `:45-49`, `:62`; `supabase/migrations/20261116000200_commerce_core.sql:645-647`, `:653-654`, `:660` |
 | What do the numbers on my dashboard mean? | Clicks, unique clicks (30 minutes), orders, conversion as orders over unique clicks | `supabase/migrations/20261118000200_affiliate_tracking.sql:913`; `lib/affiliate/definitions.ts:20-40` |
 
+## / (the home page)
+
+The home page is built from the same constants and the same ledger as the three pages above, so most
+of its rows point at the same proof. Two conventions carry over: a row that names a function instead
+of a line is anchored to the function, because a line inside a migration moves when the migration is
+reapplied; and nothing here is a count, a rating or a forecast, because the app publishes none.
+
+`tests/home-page.test.ts` renders the page, takes every sentence of seven words or more, strips the
+digits, and fails if the words are not in this file. `tests/public-pages.test.ts` fails if the page
+shows a number that is not a constant, a computed example or a numbered step.
+
+### Hero
+
+| Claim | Proof |
+| --- | --- |
+
+| A vendor lists a product and sets the commission. | `lib/site-config.ts:57-60`; `supabase/migrations/20261114000100_catalog.sql:138-139` (the commission is a column on the product) |
+| A customer pays, and the sale is split the moment it clears. | `supabase/migrations/20261116000200_commerce_core.sql:594-605` (the split runs in the function that records a confirmed payment), `:553-557` |
+| The commission comes out of the same price. | `supabase/migrations/20261116000200_commerce_core.sql:605` (`v_vendor := p_price_kobo - v_platform - v_affiliate`) |
+| Every checkout is a Paystack transaction, and an order is paid only when Paystack confirms it. | `lib/commerce/actions.ts:13` (`initializeTransaction`); `supabase/migrations/20261116000200_commerce_core.sql:1149-1151` (a confirmation whose amount or currency does not match is refused and audited) |
+| Withdrawals go to the bank account you saved, with a transfer fee that has a floor and a cap. | `supabase/migrations/20261122000100_payouts.sql` (the transfer is created against the saved recipient); `lib/site-config.ts:45-49`; `supabase/migrations/20261116000200_commerce_core.sql:653-654` |
+| The buyer gets a receipt by email, and the same receipt is in their account. | `lib/email/templates.ts:66` (`purchaseReceiptEmail`); `app/hosts/account/receipts/page.tsx:27` |
+### How it works
+
+| Claim | Proof |
+| --- | --- |
+
+| Four steps from a product to a payout | The four steps below, each proven in this section |
+| The order the screens ask for them in. | The four steps below, each proven in this section |
+| Nothing on this page happens automatically: each step is a decision somebody makes. | `supabase/migrations/20261114000100_catalog.sql:150-151` (a person reviews a product); `supabase/migrations/20261116000200_commerce_core.sql:1149-1151` (a payment is confirmed, not assumed) |
+| Set the price and the commission it pays, from 5% to 80% of the sale. | `lib/site-config.ts:57-60`; `supabase/migrations/20261114000100_catalog.sql:138-139` |
+| The product goes to review, and its file is scanned. | `supabase/migrations/20261114000100_catalog.sql:150-151` (`reviewed_at`, `reviewed_by`); `supabase/migrations/20261115000100_malware_scanning.sql:39` |
+| A product that is open to any affiliate gives a link straight away. | `supabase/migrations/20261118000200_affiliate_tracking.sql` (the three promotion modes: open, approval required, invite only) |
+| One that needs approval goes to the vendor first. | `supabase/migrations/20261118000200_affiliate_tracking.sql` (the approval-required mode and its request) |
+| Each link carries the affiliate and the product. | `supabase/migrations/20261118000200_affiliate_tracking.sql` (a link row holds `affiliate_id` and `product_id`) |
+| The buyer enters an email and pays on Paystack's checkout page. | `lib/commerce/actions.ts:13`; `supabase/migrations/20261116000200_commerce_core.sql:175-176` |
+| No account is needed to buy, and the download link goes to the email they entered. | `supabase/migrations/20261116000200_commerce_core.sql:175-176` (`buyer_user_id` is nullable, `buyer_email` is not); `lib/email/templates.ts:66` |
+| The moment the payment is confirmed, one sale becomes three: the affiliate's commission, Affilova's 10% fee, and the vendor's share. | `supabase/migrations/20261116000200_commerce_core.sql:594-605`; `lib/site-config.ts:43` |
+| Each part is written to the ledger. | `supabase/migrations/20261116000200_commerce_core.sql:1281` (the affiliate credit is written with its `available_at`) |
+### If you sell
+
+| Claim | Proof |
+| --- | --- |
+
+| List once, let affiliates bring the buyers | The three benefits below, each proven in this section |
+| You publish the product, you set what it pays, and you decide who may promote it. | `supabase/migrations/20261114000100_catalog.sql:138-139`; `supabase/migrations/20261118000200_affiliate_tracking.sql` (the promotion mode is a product setting) |
+| The card in the marketplace states the rate it pays. | `components/marketplace/product-card.tsx:28-36` |
+| Open to any affiliate, approval required, or invite only. | `supabase/migrations/20261118000200_affiliate_tracking.sql` |
+| With approval required, you accept or decline each request. | `supabase/migrations/20261118000200_affiliate_tracking.sql` (the request and its decision) |
+| You keep the rest of the price | `supabase/migrations/20261116000200_commerce_core.sql:605` |
+| The 10% platform fee and the affiliate commission come out of the sale price, not on top of it. | `lib/site-config.ts:43`; `supabase/migrations/20261116000200_commerce_core.sql:605` |
+### If you promote
+
+| Claim | Proof |
+| --- | --- |
+
+| Pick a product, share a link, watch the sales | The three benefits below, each proven in this section |
+| Every live product states its price and the commission it pays before you take a link, so you can pick on the numbers. | `components/marketplace/product-card.tsx:28-36` |
+| Every link has a QR code and share buttons for WhatsApp, X, Facebook and Telegram, and you can label a link to tell your places apart. | `components/affiliate/qr-dialog.tsx:17`; `components/affiliate/share-links.tsx:21-47`; `supabase/migrations/20261118000200_affiliate_tracking.sql:108` |
+| Clicks, unique clicks, paid orders and conversion are listed per link and per day, so you can see which one is working. | `lib/affiliate/definitions.ts:20-40`; `components/affiliate/analytics-panel.tsx:69-99` |
+| Then it moves to your available balance, and you withdraw from ₦5,000 to the bank account you saved. | `supabase/migrations/20261116000200_commerce_core.sql:1228-1234`; `lib/site-config.ts:51`; `supabase/migrations/20261122000100_payouts.sql` |
+### The arithmetic
+
+| Claim | Proof |
+| --- | --- |
+
+| One example: a ₦5,000 product with the commission at 43%, which is the middle of the range a vendor can choose. | `lib/pricing/rules.ts` (`DEFAULT_SCENARIO`); `lib/pricing/fees.ts` (`computeSplit`); `lib/site-config.ts:57-60`. The commission shown is the default scenario's, not a recommendation |
+| Commission is held for 7 days after the order is paid. | `lib/site-config.ts:53`; `supabase/migrations/20261116000200_commerce_core.sql:1234`, `:1281` |
+| A withdrawal costs 2%, at least ₦50 and at most ₦2,000. | `lib/site-config.ts:45-49`; `supabase/migrations/20261116000200_commerce_core.sql:653-654` |
+### Built in
+
+| Claim | Proof |
+| --- | --- |
+
+| Not a roadmap: each of these is in the code today, and each has a line in the register behind it. | The six rows below, each proven in this section |
+| A staff account cannot reach the admin area without a second factor, and the session is checked again on the way in. | `lib/identity/mfa-actions.ts:27`; `lib/identity/mfa.ts:216` (`currentLevel !== "aal2"` refuses) |
+| A withdrawal needs a code sent to the account's email, and the code works once. | `supabase/migrations/20261123000100_payout_controls.sql:25` (`step_up_codes`); `supabase/migrations/20261122000100_payouts.sql:1169` (no transfer is released without a code) |
+| A download link has an expiry, and the product's own download limit applies to it. | `supabase/migrations/20261116000200_commerce_core.sql:305` (`expires_at` on the download token), `:974` (the expiry is computed); `supabase/migrations/20261114000100_catalog.sql:144-145` (`max_downloads`) |
+| Every product file is scanned, and every product is reviewed before it appears in the marketplace. | `supabase/migrations/20261115000100_malware_scanning.sql:39`, `:687`; `supabase/migrations/20261114000100_catalog.sql:150-151` |
+| A refund is written back to the ledger, and the buyer's download stops working. | `supabase/migrations/20261116000200_commerce_core.sql:1859-1861` (a full refund only), `:1921-1925` (`revoked_at` with reason `refund`) |
+| An order that is never paid expires on its own, so a checkout cannot sit there open. | `supabase/migrations/20261116000200_commerce_core.sql:193` (`orders.expires_at` is NOT NULL), `:968-975` (the expiry is computed from `order_expiry_hours`) |
+### Questions
+
+| Claim | Proof |
+| --- | --- |
+
+| Eight answers this page can give from the code, including the two that decide most people: what it costs and when the money arrives. | The eight answers in `lib/public/faq.ts` (`HOME_FAQ`), each proven in the rows below |
+| A vendor lists a product and sets the commission it pays, an affiliate shares a tracked link, and a customer pays at checkout. | `supabase/migrations/20261114000100_catalog.sql:138-139`; `supabase/migrations/20261118000200_affiliate_tracking.sql`; `lib/commerce/actions.ts:13` |
+| The sale is split three ways at the moment it is paid. | `supabase/migrations/20261116000200_commerce_core.sql:594-605` |
+| Affilova keeps 10% of the sale price. | `lib/site-config.ts:43` |
+| The affiliate commission comes out of the same price, so the vendor keeps the rest. | `supabase/migrations/20261116000200_commerce_core.sql:605` |
+| The pricing page lists the one other fee, which is charged on a withdrawal rather than on a sale. | `lib/site-config.ts:45-49`; `app/pricing/page.tsx` (the fee table) |
+| Commission is held for 7 days after the order is paid, in case it is refunded. | `lib/site-config.ts:53`; `supabase/migrations/20261116000200_commerce_core.sql:1234` |
+| When the hold ends it moves to the available balance, and a withdrawal can be requested from ₦5,000. | `supabase/migrations/20261116000200_commerce_core.sql:1228-1234`; `lib/site-config.ts:51` |
+| A withdrawal costs 2%, at least ₦50 and at most ₦2,000, and transfers are sent Monday to Friday. | `lib/site-config.ts:45-49`, `:62` |
+| The vendor's share of the sale is credited when the order is paid, after the platform fee and any affiliate commission come out of the price. | `supabase/migrations/20261116000200_commerce_core.sql:605`, `:1276` (`available_at = paid_at + hold days` on the vendor credit) |
+| It is held for the same 7 days, then withdrawn from ₦5,000 to a saved bank account, with transfers sent Monday to Friday. | `supabase/migrations/20261116000200_commerce_core.sql:1276`; `lib/site-config.ts:51`, `:62` |
+| A refund requested inside the product's window is approved automatically; the window is at least 24 hours and the vendor sets it. | `supabase/migrations/20261116000200_commerce_core.sql:1688-1698`; `lib/site-config.ts:55`; `supabase/migrations/20261114000100_catalog.sql:142-143` |
+| The refund is written back to the ledger, the commission on that order is taken back from the affiliate's balance, and the buyer's download stops working. | `supabase/migrations/20261116000200_commerce_core.sql:1906-1908` (the commission is written back on the same ledger), `:1921-1925` |
+| Card details are entered on Paystack's checkout page, not on Affilova: the checkout sends the buyer there and what comes back is a payment reference. | `lib/commerce/actions.ts:13` (`initializeTransaction` returns an authorization URL); `supabase/migrations/20261116000200_commerce_core.sql:1149-1151` (the reference is verified on the way back) |
+| Affilova records the order and marks it paid only when Paystack confirms the amount and the currency match. | `supabase/migrations/20261116000200_commerce_core.sql:1149-1151` |
+| Anyone with an account can set up a store and submit a product. | `app/hosts/merchant` (the store setup route); `supabase/migrations/20261114000100_catalog.sql` (a store is created per owner, a product per store) |
+| A product is reviewed before it appears in the marketplace, and its file has to pass a security scan before a download is allowed. | `supabase/migrations/20261114000100_catalog.sql:150-151`; `supabase/migrations/20261115000100_malware_scanning.sql:687` |
+| To sell, set up your store and add a product with its price and commission. | `app/hosts/merchant` (store setup and the product form); `supabase/migrations/20261114000100_catalog.sql:130-131`, `:138-139` |
+| To promote, choose a username, browse the marketplace, and take a link from a product that is open to any affiliate or apply to one that needs approval. | `supabase/migrations/20261118000200_affiliate_tracking.sql` (the username and the three promotion modes) |
+| The pricing page has the fees in full, and every product's refund window is 24 hours or longer. | `app/pricing/page.tsx`; `lib/site-config.ts:55` |
+| Set the price and the commission, and the 10% fee is the only thing Affilova takes. | `lib/site-config.ts:43`; `supabase/migrations/20261116000200_commerce_core.sql:605` |
 ## Not stated
 
 Claims that a page could plausibly carry, which this repository cannot prove, so no

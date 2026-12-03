@@ -56,7 +56,6 @@ const NOT_SCANNED = ["app/hosts/admin/design", "components/design-guide"]
  * licence.
  */
 const LEGACY_SHADOWS = new Map<string, string>([
-  ["app/HomePageClient.tsx", "The public home page: restyled in its own pass."],
   ["app/about/page.tsx", "A public marketing page: restyled in its own pass."],
   ["components/commerce/purchase-card.tsx", "The checkout receipt, outside this pass."],
   ["components/ui/button-group.tsx", "A shadcn primitive with a 1px decorative shadow."],

@@ -17,6 +17,7 @@ import {
   COMMISSION_HOLD_DAYS,
   COMMISSION_RANGE_PERCENT,
   MIN_REFUND_WINDOW_HOURS,
+  LEGAL,
   MIN_WITHDRAWAL_NAIRA,
   PLATFORM_FEE_PERCENT,
   WITHDRAWAL_FEE,
@@ -131,6 +132,14 @@ function allowedNumbers(): Set<string> {
 
   // The year in the footer.
   add(new Date().getFullYear())
+
+  // The footer prints the registered identity from lib/site-config.ts, so the
+  // digits in it are the configuration's: a street number and a registration
+  // number. Read from LEGAL rather than typed, so changing the address does not
+  // need a second edit here.
+  for (const value of numbersIn([LEGAL.registeredAddress, LEGAL.registrationNumber].join(" "))) {
+    allowed.add(value)
+  }
 
   for (const key of PROSE_NUMBERS.keys()) {
     allowed.add(key)

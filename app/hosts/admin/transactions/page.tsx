@@ -2,8 +2,13 @@ import { ErrorNotice } from "@/components/affiliate/status-pill"
 import { PageHeader } from "@/components/app-shell/page-header"
 import { LedgerView, OrdersView, RefundsView } from "@/components/admin-finance/transactions"
 import { DisputeQueueView } from "@/components/admin-finance/disputes"
+import { ReconciliationItemsView } from "@/components/admin-finance/reconciliation-items"
 import { ReconciliationView } from "@/components/admin-finance/transactions"
-import { listDisputeQueueAction } from "@/lib/admin/dispute-actions"
+import {
+  getReconciliationOverviewAction,
+  listDisputeQueueAction,
+  listReconciliationItemsAction,
+} from "@/lib/admin/dispute-actions"
 import {
   getTrialBalanceAction,
   listLedgerAction,
@@ -208,17 +213,32 @@ async function LedgerTab() {
 }
 
 async function ReconciliationTab() {
-  const [balance, runs] = await Promise.all([getTrialBalanceAction(), listReconciliationAction({ limit: 30 })])
+  const [balance, runs, overview, items] = await Promise.all([
+    getTrialBalanceAction(),
+    listReconciliationAction({ limit: 30 }),
+    getReconciliationOverviewAction({ limit: 30 }),
+    listReconciliationItemsAction({ status: "open" }),
+  ])
 
   if (!balance.ok) {
     return <ErrorNotice message={balance.error} />
   }
 
   return (
-    <ReconciliationView
-      balance={balance.data}
-      runs={runs.ok ? runs.data.rows : []}
-      error={runs.ok ? null : runs.error}
-    />
+    <>
+      <ReconciliationView
+        balance={balance.data}
+        runs={runs.ok ? runs.data.rows : []}
+        error={runs.ok ? null : runs.error}
+      />
+
+      <div className="mt-8">
+        <ReconciliationItemsView
+          initialOverview={overview.ok ? overview.data : { latest: null, runs: [], counts: { open: 0, resolved: 0 } }}
+          initialItems={items.ok ? items.data : { rows: [], nextCursor: null }}
+          initialError={overview.ok ? (items.ok ? null : items.error) : overview.error}
+        />
+      </div>
+    </>
   )
 }

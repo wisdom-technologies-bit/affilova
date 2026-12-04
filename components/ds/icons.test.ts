@@ -196,19 +196,22 @@ describe("the icon set", () => {
     expect(offenders).toEqual([])
   })
 
-  it("imports every icon from its own module inside the set", () => {
-    const source = read(join(ROOT, "components/ds/icons.ts"))
-    const valueImports = source
-      .split("\n")
-      .filter((line) => line.startsWith("import ") && !line.startsWith("import type "))
-      .filter((line) => line.includes("@phosphor-icons/react"))
+  it.each(["components/ds/icons.ts", "components/ds/icons-client.ts"])(
+    "imports every icon from its own module in %s",
+    (file) => {
+      const source = read(join(ROOT, file))
+      const valueImports = source
+        .split("\n")
+        .filter((line) => line.startsWith("import ") && !line.startsWith("import type "))
+        .filter((line) => line.includes("@phosphor-icons/react"))
 
-    expect(valueImports.length).toBeGreaterThan(0)
+      expect(valueImports.length).toBeGreaterThan(0)
 
-    for (const line of valueImports) {
-      expect(line).toMatch(/from "@phosphor-icons\/react\/dist\/ssr\/[A-Za-z]+"$/)
-    }
-  })
+      for (const line of valueImports) {
+        expect(line).toMatch(/from "@phosphor-icons\/react\/dist\/ssr\/[A-Za-z]+"$/)
+      }
+    },
+  )
 
   it("sizes an icon from the three tokens only", () => {
     expect(ICON_SIZE).toEqual({ sm: 16, md: 20, lg: 24 })

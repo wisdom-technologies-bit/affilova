@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
-import { CircleNotch } from "@/components/ds/icons"
+import { CircleNotch } from "@/components/ds/icons-client"
 
 export default function GlobalLoadingIndicator() {
   const pathname = usePathname()

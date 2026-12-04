@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { StackedShareBar } from "@/components/charts/stacked-share-bar"
-import { Check, Info, WarningCircle } from "@/components/ds/icons"
+import { Check, Info, WarningCircle } from "@/components/ds/icons-client"
 import { Field } from "@/components/ds/field"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"

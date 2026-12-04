@@ -119,3 +119,51 @@ export const AFFILIATE_FAQ: readonly FaqItem[] = [
       "Clicks counts visits through your links. Unique clicks counts a different visitor, not the same one twice in 30 minutes. Orders counts paid orders attributed to you, and conversion rate is orders divided by unique clicks.",
   },
 ]
+
+/**
+ * The home page's eight questions.
+ *
+ * The same rule as the three pages above: every answer is something the code
+ * does today, and docs/public-claims.md holds the line behind it. The order is
+ * the order a person asks them in: what is this, what does it cost, how do I get
+ * paid on each side, what if it comes back, is the payment safe, who can sell,
+ * and where do I start.
+ */
+export const HOME_FAQ: readonly FaqItem[] = [
+  {
+    question: "What is Affilova?",
+    answer:
+      "A marketplace for digital products. A vendor lists a product and sets the commission it pays, an affiliate shares a tracked link, and a customer pays at checkout. The sale is split three ways at the moment it is paid.",
+  },
+  {
+    question: "What does it cost?",
+    answer: `Affilova keeps ${fee} of the sale price. The affiliate commission comes out of the same price, so the vendor keeps the rest. The pricing page lists the one other fee, which is charged on a withdrawal rather than on a sale.`,
+  },
+  {
+    question: "How does an affiliate get paid?",
+    answer: `Commission is held for ${COMMISSION_HOLD_DAYS} days after the order is paid, in case it is refunded. When the hold ends it moves to the available balance, and a withdrawal can be requested from ${withdrawalMinimum}. A withdrawal costs ${WITHDRAWAL_FEE.percent}%, at least ${withdrawalFloor} and at most ${withdrawalCap}, and transfers are sent ${PAYOUT_DAYS_TEXT}.`,
+  },
+  {
+    question: "How does a vendor get paid?",
+    answer: `The vendor's share of the sale is credited when the order is paid, after the platform fee and any affiliate commission come out of the price. It is held for the same ${COMMISSION_HOLD_DAYS} days, then withdrawn from ${withdrawalMinimum} to a saved bank account, with transfers sent ${PAYOUT_DAYS_TEXT}.`,
+  },
+  {
+    question: "What happens on a refund?",
+    answer: `A refund requested inside the product's window is approved automatically; the window is at least ${MIN_REFUND_WINDOW_HOURS} hours and the vendor sets it. The refund is written back to the ledger, the commission on that order is taken back from the affiliate's balance, and the buyer's download stops working.`,
+  },
+  {
+    question: "Is my money safe at checkout?",
+    answer:
+      "Card details are entered on Paystack's checkout page, not on Affilova: the checkout sends the buyer there and what comes back is a payment reference. Affilova records the order and marks it paid only when Paystack confirms the amount and the currency match.",
+  },
+  {
+    question: "Who can sell?",
+    answer:
+      "Anyone with an account can set up a store and submit a product. A product is reviewed before it appears in the marketplace, and its file has to pass a security scan before a download is allowed.",
+  },
+  {
+    question: "How do I start?",
+    answer:
+      "Create an account. To sell, set up your store and add a product with its price and commission. To promote, choose a username, browse the marketplace, and take a link from a product that is open to any affiliate or apply to one that needs approval.",
+  },
+]

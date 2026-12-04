@@ -5,6 +5,29 @@ import { createElement, type ReactElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+// The home page builds its Organization JSON-LD at render time, and that reads
+// the public host through lib/env.ts. Values are read lazily, so setting them
+// here is enough, and the assertions below read the same values back.
+process.env.NEXT_PUBLIC_APP_ENV = "production"
+process.env.NEXT_PUBLIC_APP_URL = "https://affilova.example.com"
+process.env.NEXT_PUBLIC_HOST_PUBLIC = "affilova.vercel.app"
+process.env.NEXT_PUBLIC_HOST_AFFILIATE = "affiliates.affilova.vercel.app"
+process.env.NEXT_PUBLIC_HOST_MERCHANT = "merchants.affilova.vercel.app"
+process.env.NEXT_PUBLIC_HOST_ACCOUNT = "account.affilova.vercel.app"
+process.env.NEXT_PUBLIC_HOST_ADMIN = "admin.affilova.vercel.app"
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://project.supabase.co"
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key"
+
+// The home page's marketplace strip is an async server component that reads the
+// public listing. A static render cannot await it, so it is replaced with a
+// component that renders nothing: the strip's own states are proven in
+// tests/home-marketplace.test.ts, and everything else on the page renders for
+// real here.
+vi.mock("@/components/public/home-marketplace", () => ({
+  HomeMarketplace: () => null,
+}))
+
+import HomePage from "../app/page"
 import ForAffiliatesPage from "../app/for-affiliates/page"
 import ForVendorsPage from "../app/for-vendors/page"
 import PricingPage from "../app/pricing/page"
@@ -12,12 +35,13 @@ import { stackedShareSegments } from "../components/charts/derive"
 import { MAX_SALES } from "../lib/pricing/calculator"
 import { computeSplit, computeWithdrawalFee } from "../lib/pricing/fees"
 import { DEFAULT_SCENARIO, PRICING_RULES } from "../lib/pricing/rules"
-import { AFFILIATE_FAQ, PRICING_FAQ, VENDOR_FAQ, type FaqItem } from "../lib/public/faq"
+import { AFFILIATE_FAQ, HOME_FAQ, PRICING_FAQ, VENDOR_FAQ, type FaqItem } from "../lib/public/faq"
 import {
   COMMISSION_HOLD_DAYS,
   COMMISSION_RANGE_PERCENT,
   MIN_REFUND_WINDOW_HOURS,
   MIN_WITHDRAWAL_NAIRA,
+  LEGAL,
   PLATFORM_FEE_PERCENT,
   WITHDRAWAL_FEE,
 } from "../lib/site-config"
@@ -132,6 +156,16 @@ function allowedNumbers(): Set<string> {
   // The year in the footer.
   add(new Date().getFullYear())
 
+  // The registered identity the footer prints. It is one value from
+  // lib/site-config.ts, so its digits are allowed without being typed in here:
+  // a building number in the address and the RC number are the same on the page
+  // and in the config, and this test reads them from the config.
+  for (const value of [LEGAL.registeredAddress, LEGAL.registrationNumber]) {
+    for (const number of numbersIn(value)) {
+      allowed.add(number)
+    }
+  }
+
   for (const key of PROSE_NUMBERS.keys()) {
     allowed.add(key)
   }
@@ -147,6 +181,7 @@ function numbersIn(pageText: string): string[] {
 }
 
 const PAGES = [
+  { name: "/", path: "/", page: HomePage, faq: HOME_FAQ },
   { name: "/pricing", path: "/pricing", page: PricingPage, faq: PRICING_FAQ },
   { name: "/for-vendors", path: "/for-vendors", page: ForVendorsPage, faq: VENDOR_FAQ },
   { name: "/for-affiliates", path: "/for-affiliates", page: ForAffiliatesPage, faq: AFFILIATE_FAQ },
@@ -188,11 +223,15 @@ describe.each(PAGES)("$name", ({ page, path, faq }) => {
   })
 
   it("carries FAQ structured data that is the text on the page", () => {
-    const match = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)
+    // Not the first script: the home page also emits Organization and WebSite.
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
+      (match) => JSON.parse(match[1] ?? "{}") as { "@type"?: string },
+    )
+    const faqScript = scripts.find((script) => script["@type"] === "FAQPage")
 
-    expect(match).not.toBeNull()
+    expect(faqScript, "no FAQPage script").toBeDefined()
 
-    const parsed = JSON.parse(match?.[1] ?? "{}") as {
+    const parsed = faqScript as {
       "@type": string
       mainEntity: { name: string; acceptedAnswer: { text: string } }[]
     }
@@ -213,10 +252,16 @@ describe.each(PAGES)("$name", ({ page, path, faq }) => {
   it("is a static route: no request data in the page file", () => {
     const source = readPageSource(path)
 
+    // Request data is what makes a page dynamic. `revalidate` is not request
+    // data: it is the window an otherwise static page is refreshed in, and the
+    // home page needs one because its marketplace strip reads the listing. The
+    // route table in the build output is what proves each page is static or ISR,
+    // and tests/home-page.test.ts checks the home's window is the one the strip
+    // reads through.
     expect(source).not.toMatch(/\bcookies\(\)/)
     expect(source).not.toMatch(/\bheaders\(\)/)
     expect(source).not.toMatch(/export const dynamic\s*=/)
-    expect(source).not.toMatch(/export const revalidate\s*=/)
+    expect(source).not.toMatch(/searchParams|draftMode/)
   })
 })
 

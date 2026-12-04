@@ -40,6 +40,9 @@ detail. `CRON_SECRET` must be at least 32 characters; see `.env.example`.
 | `payout-run`      | 10:00 and 14:00, Monday to Friday (`0 10,14 * * 1-5`) | Requests an automatic withdrawal for every user who has it on, has at least the minimum available and has not withdrawn today. |
 | `payout-process`  | every 5 minutes, 08:00 to 17:55, Monday to Friday (`*/5 8-17 * * 1-5`) | Sends the approved withdrawals through Paystack, up to 20 per run. |
 | `payout-reconcile`| every 30 minutes (`*/30 * * * *`) | Asks Paystack about withdrawals still `processing` after 15 minutes and settles them. |
+| `reconcile-daily` | daily at 02:00 | The ledger against Paystack's balance, then the previous Lagos day's transactions against our orders. Stores every mismatch as an item and alerts finance. See `docs/reconciliation.md`. |
+| `vat-reminders` | 14th and 19th at 09:00 | One reminder per finance and admin account, per month, per reminder kind, claimed in `email_log`. |
+| `dispute-deadlines` | hourly | One email per dispute per deadline state (open, due soon, overdue) to finance and admin. See `docs/disputes.md`. |
 
 Any other name is answered with `404 {"error":"not_found"}`.
 
@@ -163,11 +166,20 @@ A flag is a note for a person, not an automatic ban. `risk_flags` is readable by
 admin and moderator only, and the scan only looks at the last 24 hours, so it
 stays cheap.
 
-### Not implemented yet
+### What used to be "not implemented yet", checked against the code
 
-`approve-commissions` hourly, `reconcile-daily` at 02:00, `vat-reminders` on the
-14th and 19th at 09:00, `payout-run` weekly. Do not add these to the scheduler
-until the job exists: the endpoint answers 404 for an unknown name.
+Each of these was listed here as not built. Here is the truth, checked against
+`app/api/cron/[job]/route.ts` and the handlers:
+
+| Job | Was it built? | Truth |
+| --- | --- | --- |
+| `approve-commissions` | **No.** | There is no handler and no branch in the route. Commissions are computed inside `process_paid_order` and posted at sale time, so there is no hourly approval job to run. This line was stale in the other direction: it named a job that was never built and is not needed. |
+| `reconcile-daily` | **Yes**, but unreachable. | The handler, the branch and `lib/admin/cron.ts` all existed, and the name was missing from `ALLOWED_JOBS`, so the endpoint answered `404` and the job never ran. Fixed in this pass: the name is in the list. |
+| `vat-reminders` | **Yes**, but unreachable. | Same fault: handler and branch existed, name missing from `ALLOWED_JOBS`. Fixed here. |
+| `payout-run` | **Yes**, and it is not weekly. | Implemented and scheduled twice a day, Monday to Friday (`0 10,14 * * 1-5`), as the table above says. The "weekly" line was wrong. |
+
+The lesson worth keeping: a handler without a name in `ALLOWED_JOBS` is a job that
+answers `404` and looks, from the scheduler's side, exactly like a broken URL.
 
 ## cron-job.org settings
 
@@ -244,3 +256,31 @@ has never reported. Alert emails are added in a later task.
 
 Staff can read both `public.jobs` and `public.cron_heartbeats` from the admin
 dashboards; no client can write to either table.
+
+## Every job to schedule in cron-job.org
+
+One entry per row. Everything else is the same for all of them: method `POST`,
+header `Authorization: Bearer <CRON_SECRET>`, timezone `Africa/Lagos`, timeout 30
+seconds, failure notifications **on**.
+
+| Job | Schedule | URL pattern | What a failure looks like |
+| --- | --- | --- | --- |
+| `process-queue` | every minute | `https://<host>/api/cron/process-queue` | `500 {"ok":false}` and a `cron_job_failed` line. Queued jobs stop running within a minute; `heartbeat-check` reports it after five. |
+| `heartbeat-check` | every 5 minutes | `https://<host>/api/cron/heartbeat-check` | `500 {"ok":false}`. A `stale` list in a `200` is not a failure: it is the report. |
+| `cleanup` | daily at 03:00 | `https://<host>/api/cron/cleanup` | `500 {"ok":false}`. Rate-limit rows, old clicks, old webhook deliveries and old email failures stay until it runs. |
+| `scan-sweep` | every 5 minutes | `https://<host>/api/cron/scan-sweep` | `500 {"ok":false}`. New files wait for a scan, and an unscanned file is not downloadable. |
+| `reconcile-pending` | every 10 minutes | `https://<host>/api/cron/reconcile-pending` | `500 {"ok":false}`. An order paid while its webhook was lost stays `pending`. |
+| `expire-orders` | hourly | `https://<host>/api/cron/expire-orders` | `500 {"ok":false}`. Unpaid orders stay `pending` past their 24 hours. |
+| `rollups` | hourly | `https://<host>/api/cron/rollups` | `500 {"ok":false}`. Affiliate daily stats stop updating. |
+| `risk-scan` | hourly | `https://<host>/api/cron/risk-scan` | `500 {"ok":false}`. Click anomalies are not flagged; nothing is blocked either way. |
+| `payout-run` | `0 10,14 * * 1-5` | `https://<host>/api/cron/payout-run` | `500 {"ok":false}`. Automatic withdrawals are not requested that morning. |
+| `payout-process` | `*/5 8-17 * * 1-5` | `https://<host>/api/cron/payout-process` | `500 {"ok":false}`. Approved withdrawals are not sent until the next run. A low balance is reported inside a `200`, not as a failure. |
+| `payout-reconcile` | `*/30 * * * *` | `https://<host>/api/cron/payout-reconcile` | `500 {"ok":false}`. Withdrawals stay `processing` and are not settled. |
+| `reconcile-daily` | daily at 02:00 | `https://<host>/api/cron/reconcile-daily` | `500 {"ok":false}` **when Paystack is unreachable**: no run is stored, the heartbeat says why, and the scheduler retries. A difference is not a failure. |
+| `vat-reminders` | `0 9 14,19 * *` | `https://<host>/api/cron/vat-reminders` | `500 {"ok":false}`. Nobody is reminded that the return is due. |
+| `dispute-deadlines` | hourly | `https://<host>/api/cron/dispute-deadlines` | `500 {"ok":false}`. Nobody is reminded that a dispute needs evidence; the deadline does not move. |
+| `heartbeat-check` (watch) | every 5 minutes | `https://<host>/api/cron/heartbeat-check` | Watches `process-queue` and `heartbeat-check` only. The daily and hourly jobs are not watched: they would always look overdue under a five minute rule. Their heartbeat rows are still written on every run, so a job that stopped happening is visible in `public.cron_heartbeats`. |
+
+`dispute-deadlines` is new: add it as its own entry. Its first run on an existing
+database sends one email per open dispute that has a deadline, which is the
+intended behaviour and not a flood: the claim is per dispute and per state.

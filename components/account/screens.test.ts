@@ -303,18 +303,12 @@ describe("Receipt", () => {
     expect(html).toContain("noPrint")
   })
 
-  it("prints the configured legal entity, registration number and address", () => {
+  it("prints the configured legal entity and registration number, and no address while it is empty", () => {
     const html = render(createElement(Receipt, { detail: DETAIL }))
 
-    // The line is built from the config, so the test follows the config rather
-    // than holding a second copy of the address. An empty field is dropped
-    // instead of leaving a bare separator behind.
-    const identity = [LEGAL.entityName, `Registration ${LEGAL.registrationNumber}`, LEGAL.registeredAddress]
-      .filter((part) => part !== "")
-      .join(" · ")
-
-    expect(identity).not.toBe("")
-    expect(html).toContain(identity)
+    expect(html).toContain("WISDOM TECHNOLOGIES LIMITED")
+    expect(html).toContain("Registration RC 9107303")
+    expect(LEGAL.registeredAddress).toBe("")
   })
 })
 

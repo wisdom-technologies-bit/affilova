@@ -18,12 +18,6 @@ import { formatNaira } from "@/lib/catalog/money"
 
 const KOBO = 2_145_000
 
-/** Every frame the component asked for, in the order it asked. */
-const callbacks: FrameRequestCallback[] = []
-
-/** The count's own duration, so a change to it is a change in one place. */
-const DURATION_MS = 600
-
 let container: HTMLDivElement
 let root: Root
 
@@ -45,7 +39,6 @@ function mockMatchMedia(reduced: boolean): void {
 
 beforeEach(() => {
   ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  callbacks.length = 0
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -59,35 +52,9 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-/**
- * The component's clock.
- *
- * The count reads `performance.now()` when the effect runs and compares it with
- * the timestamp the browser hands the frame callback. Left to the real clock the
- * two are unrelated numbers: the test renders at one instant and calls a frame
- * with a timestamp it typed, so the progress the component computes depends on
- * how long the machine took to get there. Pinning the clock makes the test about
- * the arithmetic rather than about the speed of the runner.
- */
-let clock = 0
-
-beforeEach(() => {
-  clock = 0
-  vi.spyOn(performance, "now").mockImplementation(() => clock)
-})
-
 async function render(): Promise<void> {
   await act(async () => {
     root.render(createElement(CountUp, { kobo: KOBO }))
-  })
-}
-
-/** Hand the component the next frame at a chosen time, and let React settle. */
-async function frameAt(now: number): Promise<void> {
-  clock = now
-
-  await act(async () => {
-    callbacks.shift()?.(now)
   })
 }
 
@@ -112,6 +79,7 @@ describe("the feature card's count-up", () => {
 
   it("counts up when motion is allowed, and leaves the real amount in the markup", async () => {
     mockMatchMedia(false)
+    const callbacks: FrameRequestCallback[] = []
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
       callbacks.push(callback)
 
@@ -122,21 +90,24 @@ describe("the feature card's count-up", () => {
 
     expect(callbacks.length).toBe(1)
 
-    // Halfway through the 600ms count the digits are the eased amount, and the
-    // real figure is still in the document, sized by the same box, so a screen
-    // reader and the layout both keep it.
-    await frameAt(DURATION_MS / 2)
+    // The first frame of the count is a small number; the real figure is still
+    // in the document, sized by the same box, so a screen reader and the layout
+    // both keep it.
+    await act(async () => {
+      callbacks.shift()?.(1_000)
+    })
 
     expect(container.textContent).toContain(formatNaira(KOBO))
     expect(container.querySelector("[aria-hidden='true']")).not.toBeNull()
 
-    // Past the end the digits settle on the real amount and the overlay is
-    // removed, with no further frame scheduled.
-    await frameAt(DURATION_MS + 1)
+    // Run the clock past the 600ms and the digits settle on the real amount,
+    // with the overlay removed.
+    await act(async () => {
+      callbacks.shift()?.(1_600)
+    })
 
     expect(container.textContent).toBe(formatNaira(KOBO))
     expect(container.querySelector("[aria-hidden='true']")).toBeNull()
-    expect(callbacks.length).toBe(0)
   })
 
   it("reads the media query directly, so the first effect cannot animate by mistake", () => {

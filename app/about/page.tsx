@@ -12,11 +12,28 @@ import {
   Globe,
   Heart,
 } from "@/components/ds/icons"
-import { PublicShell } from "@/components/public/public-shell"
+import { Logo } from "@/components/brand/logo"
 
 export default function AboutPage() {
   return (
-    <PublicShell currentPath="/about">
+    <div className="min-h-screen bg-surface-subtle">
+      {/* Header */}
+      <header className="bg-white shadow-sm">
+        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+          <Link href="/" className="flex items-center space-x-3">
+            <Logo variant="horizontal" className="h-10 w-auto" />
+          </Link>
+          <div className="flex space-x-4">
+            <Link href="/sign-in">
+              <Button variant="ghost">Sign In</Button>
+            </Link>
+            <Link href="/sign-up">
+              <Button className="bg-green-600 hover:bg-green-700">Get Started</Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
       {/* Hero Section */}
       <section className="container mx-auto px-4 py-16 text-center">
         <Badge className="mb-4 bg-green-100 text-green-800 hover:bg-green-100">Empowering Digital Commerce</Badge>
@@ -234,7 +251,7 @@ export default function AboutPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/sign-up">
-              <Button size="lg" className="bg-white text-brand-700 hover:bg-surface-muted">
+              <Button size="lg" className="bg-white text-green-600 hover:bg-gray-100">
                 Start as Vendor
               </Button>
             </Link>
@@ -242,7 +259,7 @@ export default function AboutPage() {
               <Button
                 size="lg"
                 variant="outline"
-                className="border-white bg-transparent text-white hover:bg-white hover:text-brand-700"
+                className="border-white text-white hover:bg-white hover:text-green-600"
               >
                 Join as Affiliate
               </Button>
@@ -251,6 +268,85 @@ export default function AboutPage() {
         </div>
       </section>
 
-    </PublicShell>
+      {/* Footer */}
+      <footer className="bg-gray-50 border-t py-8">
+        <div className="container mx-auto px-4">
+          <div className="grid md:grid-cols-4 gap-8">
+            <div>
+              <Logo variant="horizontal" className="h-8 w-auto mb-4" />
+              <p className="text-gray-600 text-sm">
+                A marketplace where vendors list products and affiliates earn a commission on the sales they refer.
+              </p>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-4">Platform</h4>
+              <ul className="space-y-2 text-sm text-gray-600">
+                <li>
+                  <Link href="/sign-up" className="hover:text-gray-900">
+                    Get Started
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/about" className="hover:text-gray-900">
+                    About Us
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="hover:text-gray-900">
+                    Contact
+                  </Link>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-4">For Vendors</h4>
+              <ul className="space-y-2 text-sm text-gray-600">
+                <li>
+                  <Link href="/sign-up" className="hover:text-gray-900">
+                    List Products
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/how-it-works" className="hover:text-gray-900">
+                    How It Works
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="hover:text-gray-900">
+                    Contact
+                  </Link>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-4">For Affiliates</h4>
+              <ul className="space-y-2 text-sm text-gray-600">
+                <li>
+                  <Link href="/sign-up" className="hover:text-gray-900">
+                    Join as Affiliate
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/how-it-works" className="hover:text-gray-900">
+                    How It Works
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="hover:text-gray-900">
+                    Contact
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t mt-8 pt-8 text-center text-sm text-gray-600">
+            <p>
+              {new Date().getFullYear()} Affilova. All rights reserved. Powered by{" "}
+              <span className="font-semibold text-gray-900">Wisdom Technologies®</span>
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
   )
 }

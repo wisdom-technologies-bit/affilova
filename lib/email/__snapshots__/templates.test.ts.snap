@@ -35,7 +35,7 @@ You are receiving this because you bought this product on Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)"
 `;
 
 exports[`email templates > snapshots the text versions 2`] = `
@@ -69,7 +69,7 @@ You are receiving this because you sell on Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)"
 `;
 
 exports[`email templates > snapshots the text versions 3`] = `
@@ -99,7 +99,7 @@ You are receiving this because your affiliate link led to a sale on Affilova.
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)"
 `;
 
 exports[`email templates > snapshots the text versions 4`] = `
@@ -131,5 +131,5 @@ You are receiving this because you bought this product on Affilova and it was re
 
 Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED (registration no. RC 9107303)"
 `;

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { CaretDown } from "@/components/ds/icons-client"
+import { CaretDown } from "@/components/ds/icons"
 
 import type { FaqItem } from "@/lib/public/faq"
 

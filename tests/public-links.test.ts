@@ -79,7 +79,7 @@ describe("public header and footer links", () => {
     const sources = [
       "components/global-footer.tsx",
       "components/legal/legal-header.tsx",
-      "app/page.tsx",
+      "app/HomePageClient.tsx",
       "app/how-it-works/HowItWorksClient.tsx",
       "app/about/page.tsx",
       "app/not-found.tsx",

@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 
-import { PublicShell } from "@/components/public/public-shell"
+import { Logo } from "@/components/brand/logo"
+import GlobalFooter from "@/components/global-footer"
 import { LEGAL } from "@/lib/site-config"
 
 export const metadata: Metadata = {
@@ -15,8 +16,19 @@ export default function ContactPage() {
   const supportEmail = LEGAL.supportEmail.trim()
 
   return (
-    <PublicShell currentPath="/contact">
-      <div className="mx-auto w-full max-w-2xl px-6 py-16">
+    <div className="min-h-screen bg-white">
+      <header className="border-b">
+        <div className="container mx-auto flex items-center justify-between px-4 py-4">
+          <Link href="/" className="flex items-center space-x-3">
+            <Logo variant="horizontal" className="h-8 w-auto" />
+          </Link>
+          <Link href="/sign-in" className="text-sm text-gray-600 hover:text-green-700">
+            Sign in
+          </Link>
+        </div>
+      </header>
+
+      <main className="container mx-auto max-w-2xl px-4 py-16">
         <h1 className="mb-6 text-3xl font-bold text-gray-900">Contact us</h1>
 
         {supportEmail !== "" ? (
@@ -59,7 +71,9 @@ export default function ContactPage() {
             </Link>
           </li>
         </ul>
-      </div>
-    </PublicShell>
+      </main>
+
+      <GlobalFooter />
+    </div>
   )
 }

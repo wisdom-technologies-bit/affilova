@@ -1,4 +1,4 @@
-import { CircleNotch } from "@/components/ds/icons-client"
+import { CircleNotch } from "@/components/ds/icons"
 
 import { cn } from '@/lib/utils'
 

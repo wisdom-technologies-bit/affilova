@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
-import { List, X } from "@/components/ds/icons-client"
+import { List, X } from "@/components/ds/icons"
 
 // The phone menu, as a disclosure.
 //

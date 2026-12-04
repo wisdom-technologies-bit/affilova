@@ -38,9 +38,6 @@ export function PublicHeader({ currentPath }: { currentPath: string }) {
         <Link
           href="/"
           aria-label="Affilova home"
-          // On the home page the logo is the current page, so it carries
-          // aria-current. Every other page gets its mark from the nav.
-          aria-current={currentPath === "/" ? "page" : undefined}
           className="focus-ring inline-flex min-h-11 items-center rounded-sm"
         >
           <Logo variant="horizontal" tone="light" className="h-8 w-auto" />

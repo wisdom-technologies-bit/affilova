@@ -1,7 +1,5 @@
 import type { Metadata } from "next"
 
-import { PublicShell } from "@/components/public/public-shell"
-
 import HowItWorksClient from "./HowItWorksClient"
 
 export const metadata: Metadata = {
@@ -16,9 +14,5 @@ export const metadata: Metadata = {
 }
 
 export default function HowItWorksPage() {
-  return (
-    <PublicShell currentPath="/how-it-works">
-      <HowItWorksClient />
-    </PublicShell>
-  )
+  return <HowItWorksClient />
 }

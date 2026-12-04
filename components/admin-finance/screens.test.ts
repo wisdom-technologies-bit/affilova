@@ -218,6 +218,10 @@ const DISPUTE: DisputeQueueRow = {
   providerResolvedAt: "2026-11-25T09:00:00Z",
   needsDecision: true,
   maskedEmail: "b***@example.com",
+  dueAt: null,
+  providerDisputeId: null,
+  evidenceStatus: "none",
+  evidenceSubmittedAt: null,
 }
 
 describe("disputes", () => {

@@ -1,10 +1,11 @@
 import { ErrorNotice } from "@/components/affiliate/status-pill"
 import { PageHeader } from "@/components/app-shell/page-header"
-import { DisputesView, LedgerView, OrdersView, RefundsView } from "@/components/admin-finance/transactions"
+import { LedgerView, OrdersView, RefundsView } from "@/components/admin-finance/transactions"
+import { DisputeQueueView } from "@/components/admin-finance/disputes"
 import { ReconciliationView } from "@/components/admin-finance/transactions"
+import { listDisputeQueueAction } from "@/lib/admin/dispute-actions"
 import {
   getTrialBalanceAction,
-  listDisputesAction,
   listLedgerAction,
   listOrdersAction,
   listReconciliationAction,
@@ -130,7 +131,7 @@ async function renderTab(
   }
 
   if (tab === "disputes") {
-    return DisputesTab({ canDecide: input.canDecideDisputes })
+    return DisputesTab()
   }
 
   if (tab === "ledger") {
@@ -176,14 +177,20 @@ async function RefundsTab({ status, canManage }: { status: string; canManage: bo
   )
 }
 
-async function DisputesTab({ canDecide }: { canDecide: boolean }) {
-  const result = await listDisputesAction({})
+async function DisputesTab() {
+  // The queue opens on the rows that need a person, sorted by the deadline
+  // Paystack gave us.
+  const result = await listDisputeQueueAction({ filter: "needs_decision" })
 
   return (
-    <DisputesView
-      initialPage={result.ok ? result.data : { rows: [], nextCursor: null }}
+    <DisputeQueueView
+      initialQueue={
+        result.ok
+          ? result.data
+          : { rows: [], nextCursor: null, counts: { all: 0, needsDecision: 0, dueSoon: 0, overdue: 0 } }
+      }
       initialError={result.ok ? null : result.error}
-      canDecide={canDecide}
+      now={new Date().toISOString()}
     />
   )
 }

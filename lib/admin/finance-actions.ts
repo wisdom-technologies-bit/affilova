@@ -51,9 +51,16 @@ const WINDOW_SECONDS = 60
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string }
 
-type Guarded = { ok: true; actor: string; roles: readonly AppRole[] } | { ok: false; error: string }
+export type Guarded = { ok: true; actor: string; roles: readonly AppRole[] } | { ok: false; error: string }
 
-async function guard(action: Parameters<typeof can>[1]): Promise<Guarded> {
+/**
+ * The five checks every admin finance action makes, in this order: who is
+ * calling, what roles they hold, may they do this, has the second factor been
+ * presented, have they done it too often. Exported so the dispute and
+ * reconciliation actions make the same checks in the same order instead of
+ * growing a second copy of them.
+ */
+export async function guard(action: Parameters<typeof can>[1]): Promise<Guarded> {
   const user = await getAuthUser()
 
   if (user === null) {
@@ -78,7 +85,7 @@ async function guard(action: Parameters<typeof can>[1]): Promise<Guarded> {
 }
 
 /** Fails closed: a broken limiter refuses a money action rather than allowing it. */
-async function withinLimit(name: string, actor: string): Promise<boolean> {
+export async function withinLimit(name: string, actor: string): Promise<boolean> {
   const result = await rateLimit({
     key: rateLimitKey(["admin-finance", name, actor]),
     limit: LIMIT,

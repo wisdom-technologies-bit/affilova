@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS public.reconciliation_items (
   CONSTRAINT reconciliation_items_resolved_check
     CHECK (
       (status = 'open' AND resolved_at IS NULL AND resolved_by IS NULL)
-      OR (status = 'resolved' AND resolved_at IS NOT NULL AND note IS NOT NULL)
+      OR (status = 'resolved' AND resolved_at IS NOT NULL AND resolved_by IS NOT NULL AND note IS NOT NULL)
     ),
   -- Rerunning a day updates its rows; it never adds a second copy of one.
   CONSTRAINT reconciliation_items_one_per_day

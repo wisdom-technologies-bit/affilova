@@ -9,19 +9,24 @@ import type { BrevoControl, PaystackControl } from "./control"
 // something calls buyThroughCheckout rather than repeating six selectors.
 
 /**
- * The blocker the whole suite has to be honest about.
+ * What the browser checkout still cannot prove, and why.
  *
- * The checkout form cannot be submitted without a Turnstile token, and the
- * widget fails closed when no site key is configured. The server then verifies
- * the token against Cloudflare's siteverify, which a local run cannot satisfy.
+ * The widget itself now runs: the suite renders it with Cloudflare's test
+ * sitekey, which passes in a real browser, so the form gets a token and submits.
+ * The token is then redeemed by this app against Cloudflare's siteverify, and a
+ * successful redemption with a test secret always answers hostname
+ * "example.com" with no action — while the checkout verifier requires action
+ * "checkout" on one of this app's own host names. Cloudflare says so itself, on
+ * the page recorded in docs/e2e.md, and recommends testing those checks with a
+ * real key.
  *
- * Unblocking this needs a third guarded seam (a Turnstile verify URL) and Part B
- * of the brief allows only two, so the browser checkout step is a known blocker
- * rather than a passing test. See docs/e2e-findings.md.
+ * So the checkout is driven at the layer below the form: create_order, then the
+ * signed charge.success, then the return page in a browser. The form, the widget
+ * and the redirect from checkout are not covered by any scenario, and that is
+ * recorded in docs/e2e.md rather than papered over with a seam.
  */
-export const CHECKOUT_BLOCKED_REASON =
-  "The checkout form needs a Turnstile token and the app fails closed without a site key. " +
-  "Unblocking it needs a third guarded seam, which is out of scope for this change."
+export const CHECKOUT_FORM_NOT_COVERED =
+  "The checkout form's Turnstile token cannot satisfy the server verifier with Cloudflare's test keys."
 
 /** Open a product page through a tracked link. */
 export async function clickAffiliateLink(page: Page, code: string): Promise<void> {

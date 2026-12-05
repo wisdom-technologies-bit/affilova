@@ -1,5 +1,5 @@
-import { TURNSTILE_BLOCKED, expect, test } from "./support/fixtures"
-import { CHECKOUT_BLOCKED_REASON, fireWebhook, waitForPaid } from "./support/flows"
+import { expect, test } from "./support/fixtures"
+import { fireWebhook, waitForPaid } from "./support/flows"
 import {
   createOrder,
   entitlementCount,
@@ -11,11 +11,11 @@ import {
 // Go/no-go item: a real payment produces the correct sale, fee, commission and
 // payout records, and the affiliate and vendor dashboards show them.
 //
-// The browser half of the checkout is blocked by Turnstile (see
-// docs/e2e-findings.md), so the payment is made through the same two functions
-// the browser ends up calling: create_order, then the signed charge.success the
-// fake Paystack delivers. Everything after that is the real app: the ledger, the
-// entitlement, the receipt email, the dashboards.
+// The payment is made through the same two calls the browser ends on: the real
+// create_order function, then the signed charge.success the fake Paystack
+// delivers. Everything after that is the real app: the ledger, the entitlement,
+// the receipt email, the buyer's own purchases page, and the return page the
+// buyer is sent back to (see the second scenario below).
 
 test("a tracked link, a paid order, and every record it should produce", async ({
   page,
@@ -23,6 +23,8 @@ test("a tracked link, a paid order, and every record it should produce", async (
   paystack,
   brevo,
   world,
+  selectApp,
+  signIn,
 }) => {
   const reference = `AFF-E2E-${uniqueSuffix()}`
 
@@ -86,18 +88,62 @@ test("a tracked link, a paid order, and every record it should produce", async (
   // 8. The receipt email was sent once.
   expect(await brevo.countFor(world.buyer.email)).toBeGreaterThanOrEqual(1)
 
-  // 9. The buyer sees the library and the receipt number.
-  await page.goto("/hosts/account/purchases")
+  // 9. The buyer signs in and sees the receipt number in their own account.
+  await signIn(world.buyer)
+
+  await selectApp("account")
+  await page.goto("/")
   await expect(page.getByText(paid?.number ?? "")).toBeVisible()
 })
 
-test.fixme("the return page polls to success and shows the receipt", async ({ page, world }) => {
+// The return page is where Paystack sends the buyer back, and the only page that
+// polls for an order. It is worth its own scenario: a buyer who pays and comes
+// back must see "Payment received", not a spinner that never settles.
+//
+// The reference is real: the order is created through create_order and paid with
+// a signed webhook, exactly as in the scenario above, so the page is polling a
+// real order. What is not covered here, and is covered nowhere yet, is the form
+// that starts a payment from the browser: its Turnstile token is verified by this
+// app against Cloudflare's siteverify, and Cloudflare's test keys never return an
+// action or a hostname, which that verifier requires (docs/e2e.md).
+test("the return page polls to success and shows the receipt", async ({
+  page,
+  admin,
+  paystack,
+  world,
+}) => {
+  const reference = `AFF-E2E-${uniqueSuffix()}`
 
-  // Blocked: reaching the return page with a paid order needs the browser
-  // checkout, which Turnstile stops in a local run.
+  const order = await createOrder(admin, {
+    buyerUserId: world.buyer.id,
+    email: world.buyer.email,
+    name: "Return Buyer",
+    productId: world.productId,
+    affiliateUserId: world.affiliate.id,
+    reference,
+  })
 
-  await page.goto("/checkout/return?reference=AFF-E2E-NOT-A-REAL-REFERENCE")
+  // 1. The buyer comes back before the webhook has landed: the page says it is
+  //    still checking, which is what polling looks like from the outside.
+  await page.goto(`/checkout/return?reference=${reference}`)
+  await expect(page.getByRole("heading", { name: /checking your payment/i })).toBeVisible()
+
+  // 2. The payment lands while the page is open.
+  await fireWebhook(paystack, "charge.success", {
+    id: 91002,
+    reference,
+    amount: order.totalKobo,
+    currency: "NGN",
+    status: "success",
+    paid_at: new Date().toISOString(),
+    channel: "card",
+  })
+
+  // 3. The page polls, stops on paid, and shows the order number it was given.
   await waitForPaid(page)
+  await expect(page.getByText(order.number)).toBeVisible()
 
-  expect(world.productId).toBeTruthy()
+  // 4. Nothing about the buyer is on that page: it answers for whoever holds the
+  //    reference, so it may not name them.
+  await expect(page.getByText(world.buyer.email)).toHaveCount(0)
 })

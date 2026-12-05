@@ -34,6 +34,8 @@ measurements rather than hope.
 | `pnpm typecheck:ratchet` | **yes** | 10 errors, matching the committed baseline |
 | `pnpm test` | **yes** | 196 files / 4086 tests pass, 8 files / 14 tests skipped |
 | `pnpm build` | **yes, with the full public env** | see the CI gap below |
+| Turnstile test sitekey in a real browser | **yes** | `1x00000000000000000000AA` rendered in the built app and handed the sign-in form a token in ~2s, with no console error |
+| Cloudflare siteverify with the test secret | **reachable, but answers a placeholder** | `1x0000000000000000000000000000000AA` answers `success: true` with `hostname: "example.com"` and no `action`; see the Turnstile section below |
 | CPU / RAM / disk | 1 vCPU, 675 MiB RAM, 512 GiB disk | the RAM ceiling is the reason the app is built, not run under load, in this sandbox |
 
 ### The consequence for the three layers
@@ -69,8 +71,11 @@ static binaries and both were confirmed to download and run in this sandbox
 * `--stack=native`: a local Postgres plus the two binaries, for a sandbox with
   no Docker.
 
-`--stack=native` is a best-effort path for this sandbox only. CI uses the real
-Supabase CLI, which is the supported route and the one that matches production.
+`--stack=native` is a best-effort path for this sandbox only, and it is not
+enough on its own: it starts the two binaries but does not create the `auth`
+schema, the Supabase roles or the JWT pair that the app and the fixtures need, so
+no scenario can run against it. CI uses the real Supabase CLI, which does all of
+that; that is the supported route and the one that matches production.
 
 ### A CI gap found while probing, not a money bug
 
@@ -185,7 +190,8 @@ Every scenario, and the item it proves:
 8. `08-fraud-rules` — a vendor buying through its own link, and a bot click.
 9. `09-disputes-reconciliation` — the dispute in the admin queue, the three cron
    endpoints with and without the secret, and a planted mismatch.
-10. `10-authorization-matrix` — every role against every host.
+10. `10-authorization-matrix` — every role against every app, each app chosen
+    the way the app itself chooses one (see the note under the scenario table).
 11. `11-rate-limit` — repeated sign-in attempts refused.
 12. `12-public-smoke` — the six public pages, 200, no console errors.
 
@@ -208,14 +214,17 @@ Every scenario, and the item it proves:
 
 ## Known gaps, and what is not covered
 
-* **The browser checkout form is blocked by Turnstile.** With no
-  `NEXT_PUBLIC_TURNSTILE_SITE_KEY` the widget calls `onError`, and the server
-  verifier fails closed without `TURNSTILE_SECRET_KEY`. Unblocking it needs a
-  third guarded seam for the siteverify URL, which is outside the production
-  changes this work was allowed to make. Scenarios therefore create the order
-  through the real `create_order` function and drive the payment through the
-  signed webhook, which is the same path the browser ends on. The form itself,
-  the Turnstile widget and the redirect from checkout are **not** covered.
+* **The checkout form is not covered, and the reason is Turnstile's own.** The
+  widget now runs — the suite renders it with Cloudflare's test sitekey, which
+  passes in a real browser — so the form gets a token and submits. The token is
+  then redeemed by *this app* against Cloudflare's siteverify, and a successful
+  redemption with a test secret always answers `hostname: "example.com"` with no
+  `action`, while `lib/security/turnstile-verify.ts` requires action `checkout`
+  on one of this app's own host names. Cloudflare says so on the page recorded
+  below and recommends testing those checks with a real key. The checkout is
+  therefore driven one layer below the form: `create_order`, then the signed
+  `charge.success`, then the return page in a real browser. The form, its widget
+  and the redirect from checkout are not covered by any scenario.
 * **Real Paystack behaviour is not covered.** Timeouts, rate limits, a real
   decline, the real dispute evidence upload, real settlement timing. Those stay
   in the Dec 27 dress rehearsal with one real, small payment.
@@ -225,7 +234,12 @@ Every scenario, and the item it proves:
 * **Real bank transfers are not covered.** The fake proves the app asks for one
   transfer with a stable reference and handles success, failure and reversal. It
   cannot prove Paystack's own bank rails.
-* **The `--stack=native` path is best-effort.** CI uses the real Supabase CLI.
+* **The `--stack=native` path is best-effort, and currently not enough.**
+  `scripts/e2e/run.mjs --stack=native` starts a Postgres and the GoTrue and
+  PostgREST binaries, but it does not create the `auth` schema, the Supabase
+  roles or the JWT pair the app and the fixtures need, so no scenario can run
+  against it. CI uses the real Supabase CLI, which does all of that; that is the
+  supported route.
 * **The public smoke test asserts no console errors.** A third-party script that
   logs an error on a slow network will fail it; that is deliberate, and the fix
   is to make the script quiet, not to loosen the test.
@@ -255,54 +269,170 @@ Note: branch protection rules on a private repository need GitHub Pro, Team or
 Enterprise. On the Free plan the same list is available under **Settings →
 Rules → Rulesets**, which works on a private repository.
 
+## Choosing an app in a test, without a host name
+
+The app serves five front ends from one deployment and picks one from the request
+host (`lib/host-routing.ts`): `NEXT_PUBLIC_HOST_ACCOUNT`, `_AFFILIATE`,
+`_MERCHANT`, `_ADMIN`, and the public marketing site for anything else. A local
+run has one address, `127.0.0.1:3000`, so every request would be the public site.
+
+The router has a second, guarded way in, and the suite uses it rather than
+inventing one: a request that names an app in the `affilova_app` cookie is
+treated as that app. The cookie is only honoured when the request host is itself
+one of the configured hosts or a loopback address, and it is refused outright in
+production — `lib/host-routing.test.ts` holds both rules.
+
+`selectApp(context, env, "admin")` in `tests/e2e/support/fixtures.ts` sets that
+cookie, so a scenario can ask "what does the admin app say to a customer?" on a
+single address. Two things follow, and both matter:
+
+* `/hosts/admin` is **not** a URL a browser can reach: `proxy.ts` answers 404 for
+  every `/hosts/*` request. A test that asks for `/hosts/admin` and expects 200
+  can never pass, whatever the roles are. The matrix used to; it now goes through
+  the cookie like the app itself does.
+* A refusal can be a redirect to `/sign-in` (not signed in) or to `/start` (the
+  role chooser, for a signed-in person without the permission), or a 403/404.
+  The matrix counts all four as refused and a 200 as the bug.
+
+## Turnstile: Cloudflare's test keys, and what they do not cover
+
+The page read for this, on 5 December 2026:
+
+**<https://developers.cloudflare.com/turnstile/troubleshooting/testing/>**
+
+Cloudflare publishes fixed key pairs for exactly this purpose. The two this suite
+uses are the "always passes" pair:
+
+| Key | Value | What Cloudflare says it does |
+| --- | --- | --- |
+| Sitekey | `1x00000000000000000000AA` | always passes; the widget renders visibly and is not interactive |
+| Secret | `1x0000000000000000000000000000000AA` | siteverify always answers `success: true` |
+
+Where they live, and where they must never live:
+
+* `.env.e2e.example` — the committed template for a local or CI run.
+* `scripts/e2e/run.mjs` — it passes the whole `.env.e2e` to the app it starts, so
+  the keys reach both the browser bundle and the server.
+* **Nowhere else.** Not `.env.example`, not `.env.local`, not a Vercel project.
+  `lib/env.ts` refuses a deployment that mixes a test key with a live one, and
+  `tests/e2e/support/turnstile-keys.test.ts` holds that rule to the letter: the
+  dummy secret is refused when `NEXT_PUBLIC_APP_ENV=production`, and refused when
+  `VERCEL_ENV=production` (and for preview and development, which Cloudflare
+  treats as non-production too).
+
+### What the test keys prove, measured
+
+The widget, in a real browser, in the built app: with
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA` the sign-in form's
+button went from disabled to enabled about two seconds after load, which only
+happens when the widget has handed over a token, and the console was clean. So
+the form can be submitted, and the widget resets and re-issues a token between
+attempts. That is what unblocks sign-in for `05`, `09`, `10` and `11`.
+
+The verification call, against Cloudflare, with the dummy secret, is a different
+answer. Siteverify does succeed, but the success it returns describes the
+placeholder rather than this app:
+
+```json
+{ "success": true, "hostname": "example.com", "error-codes": [] }
+```
+
+Cloudflare's own note on that page says it plainly: *"The dummy secret key ...
+will always pass with a hostname of example.com. If you are testing a specific
+hostname or action, you will need to use a real key."* This app's verifier
+(`lib/security/turnstile-verify.ts`) requires exactly those two things: the
+response's hostname must be one of the app's own hosts, and its action must be
+the one the form sent (`checkout`, `sign-in`, `sign-up`, `password-reset`). A
+dummy-key success fails both checks and is refused.
+
+**So: the widget is unblocked, the server-side redemption of a checkout token is
+not.** No seam was added to work around it, because the workaround Cloudflare
+recommends is a real key in a test project, not a code change. The consequence is
+recorded per scenario below: the checkout form itself is not covered by any
+scenario, and `05`/`10`/`11` are covered because sign-in only needs the widget to
+issue a token: `app/auth/actions.ts` never calls the verifier. Worth knowing when
+reading the rest of this: that makes the sign-in widget a client-side gate, so a
+script that posts the form directly is not challenged. Checkout and the resend
+form do redeem their tokens on the server. This is pre-existing behaviour, not
+something this change altered, and it is recorded here because the suite is the
+first thing that measured it.
+
 ## Results in the sandbox that built this (5 December 2026)
 
-No Docker and no Supabase CLI, so the Auth + PostgREST + Postgres stack could not
-be started. Everything that does not need it was run for real. Nothing below is
-estimated.
+No Docker, so `supabase start` cannot run, and with it Auth, PostgREST and the
+database functions. Everything that does not need them was run for real, against
+the built app on `127.0.0.1:3000` with `.env.e2e`. Nothing below is estimated,
+and no scenario is called a pass because it looks like it should pass.
 
-### Ran for real
+### The checks
 
 | Check | Result |
 | --- | --- |
-| `pnpm install --frozen-lockfile` | passes |
-| `pnpm typecheck:ratchet` | 10 errors, matching the baseline (no new ones) |
-| `pnpm test` | 201 files, 4293 tests passed, 14 skipped, 0 failed |
-| `pnpm build` | compiles, 66 static pages |
-| `supabase/tests/money_loop_test.sh` | 71 passed, 0 failed, in 3 seconds |
-| Fake providers contract test | 16 passed (the app's own clients against the fakes) |
-| Playwright, all 36 tests | 11 passed, 16 skipped, 9 failed |
+| `pnpm install --frozen-lockfile` | passes, lockfile up to date |
+| `pnpm typecheck:ratchet` | 10 errors, matching the baseline: no new ones |
+| `pnpm test` | 203 files, 4314 passed, 11 skipped, 0 failed (three consecutive runs) |
+| `pnpm build` | compiles, 66 static pages, with the full public env |
+| `pnpm exec playwright test` | **11 passed, 25 failed** — every failure is the missing stack, and each one says so in its message |
 
-The 11 real Playwright passes: all six public pages (200, no console errors), the
-three cron endpoints refusing a missing and a wrong secret, and four anonymous
-authorization rows (account, affiliate, merchant and admin hosts all refused).
+One run of `pnpm test` in the middle of this work reported a single failure that
+did not reproduce in three full runs afterwards. It was not in the new tests
+(those were run five times on their own, 18 assertions, all green); the most
+likely cause is the fake providers' contract test binding a port while a leftover
+server still held it. Recorded rather than smoothed over.
 
-The 9 failures are every scenario that needs the database. They fail in fixture
-setup (createUser against a Supabase that is not there), not in an assertion.
-They are expected to pass in CI, which does start the stack.
+### Playwright, scenario by scenario
 
-The 16 skips are declared `test.fixme` with the Turnstile reason from
-`docs/e2e-findings.md` finding 3.
+| # | Scenario | Here | In CI | Why here |
+| --- | --- | --- | --- | --- |
+| 1 | 01-happy-path, records | not run | expected to pass | needs the database |
+| 1b | 01-happy-path, return page | not run | expected to pass | needs the database |
+| 2 | 02-tab-closed | not run | expected to pass | needs the database |
+| 3 | 03-duplicate-webhooks | not run | expected to pass | needs the database |
+| 4 | 04-bad-signature (2 tests) | not run | expected to pass | needs the database |
+| 5 | 05-downloads | not run | expected to pass | needs the database |
+| 6 | 06-refund | not run | expected to pass | needs the database |
+| 7 | 07-payout-lifecycle | not run | expected to pass | needs the database |
+| 8 | 08-fraud-rules (2 tests) | not run | expected to pass | needs the database |
+| 9 | 09-disputes, the dispute | not run | expected to pass | needs the database |
+| 9b | 09-disputes, the cron secrets | **passed** | — | ran against the real app |
+| 10 | 10-authorization, signed out (4) | **passed (4)** | — | ran against the real app |
+| 10b | 10-authorization, signed in (11) | not run | expected to pass | needs the database |
+| 10c | 10-authorization, no second factor | not run | expected to pass | needs the database |
+| 11 | 11-rate-limit | not run | expected to pass | the limiter lives in Postgres; with no database the form only ever answers "Something went wrong", and the test refuses to read that as a pass |
+| 12 | 12-public-smoke (6) | **passed (6)** | — | ran against the real app |
 
-### Per scenario
+"Expected to pass in CI" is not "passed". The first run of the pull request is
+the first time the 24 database-backed tests execute end to end, and the summary
+step in `e2e.yml` prints exactly what happened, one row per scenario.
 
-| # | Scenario | Status here | Why |
-| --- | --- | --- | --- |
-| 1 | 01-happy-path, records | not run | needs the database |
-| 1b | 01-happy-path, return page | known failure | Turnstile blocks the checkout form |
-| 2 | 02-tab-closed | not run | needs the database |
-| 3 | 03-duplicate-webhooks | not run | needs the database |
-| 4 | 04-bad-signature | not run | needs the database |
-| 5 | 05-downloads | known failure | Turnstile blocks sign-in |
-| 6 | 06-refund | not run | needs the database |
-| 7 | 07-payout-lifecycle | not run | needs the database |
-| 8 | 08-fraud-rules | not run | needs the database |
-| 9 | 09-disputes, dispute | known failure | Turnstile blocks sign-in |
-| 9b | 09-disputes, cron secrets | passed | ran against the real app |
-| 10 | 10-authorization, anonymous | passed (4) | ran against the real app |
-| 10b | 10-authorization, signed in | known failure | Turnstile blocks sign-in |
-| 11 | 11-rate-limit | known failure | Turnstile blocks sign-in |
-| 12 | 12-public-smoke | passed (6) | ran against the real app |
+### What a failure should make the owner do
 
-A "not run" row is not a pass. The first CI run on the pull request is the first
-time those nine execute end to end.
+The summary is only useful if a red row means something. This is what each one
+means, in the order they matter.
+
+| Scenario | If it fails, the owner should |
+| --- | --- |
+| `01-happy-path` | Stop the launch. A sale that does not produce the split, the commission hold, the ledger, the entitlement or the receipt email is a money bug. Open the trace, find which record is missing, and treat it as a release blocker. |
+| `01-happy-path`, return page | Check the return page and the order status it polls. A buyer who paid and sees a stuck "waiting" page will ask for a refund; it is a support-cost bug even when the money is right. |
+| `02-tab-closed` | Check the webhook path itself, not the browser: the buyer closing the tab must never decide whether the order completes. |
+| `03-duplicate-webhooks` | Stop the launch. Double-counting is the failure that costs real money twice. |
+| `04-bad-signature` | Stop the launch, and treat it as a security incident rather than a bug: an unsigned or replayed body must never move money. |
+| `05-downloads` | Check the counter and the refund revocation first. A buyer who can still download after a refund, or one who cannot download what they paid for, is a chargeback either way. |
+| `06-refund` | Check that the reversing entries balance and the commission is clawed back before anything else; an unbalanced refund corrupts every later report. |
+| `07-payout-lifecycle` | Stop payouts. A hold that releases early, a double transfer or a missing step-up code is money leaving before it is earned. |
+| `08-fraud-rules` | Check self-referral first: a vendor earning commission on its own sale is a discount the platform did not agree to. |
+| `09-disputes` | Check the queue is reachable and the deadline is right. A dispute nobody sees is money lost by default. |
+| `09b`, the cron secrets | Check `CRON_SECRET` on the deployment at once. An open cron endpoint lets anyone trigger reconciliation or the deadline job. |
+| `10-authorization` | Stop and fix before anything else ships. A 200 on an app the role should not reach is the whole boundary failing, not a flake. |
+| `10c`, no second factor | Check `STAFF_MFA_ENFORCE` and the admin layout guard. Staff without a second factor on an admin page is the exact hole the rule exists to close. |
+| `11-rate-limit` | Check the limiter is wired to sign-in and that Postgres is reachable from the app. Without it, password guessing is free. |
+| `12-public-smoke` | Check the deploy, not the test: six public pages answering non-200 or logging a console error means the site a customer lands on is broken. |
+
+### What the two remaining gaps are, so nobody hunts for them
+
+* **The checkout form is not driven in a browser.** The order is created through
+  the real `create_order` function and paid through the signed webhook, which is
+  where the browser path ends up; the form, its Turnstile widget and the redirect
+  from checkout are not covered, for the reason in the Turnstile section above.
+* **`--stack=native` cannot run the suite.** It starts two binaries and nothing
+  else. CI is the supported route.

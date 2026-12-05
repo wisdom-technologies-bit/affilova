@@ -72,6 +72,14 @@ function loadEnv() {
   return parseDotenv(readFileSync(path, "utf8"))
 }
 
+// Cloudflare's published test keys: the sitekey always passes in a real browser
+// and the secret always validates on the server call. They are the only Turnstile
+// keys an end-to-end run may use, and they are the same two values the example
+// file carries. Recorded in docs/e2e.md, from
+// https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
+const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA"
+
 const env = loadEnv()
 
 if (env.E2E_MODE !== "1") {
@@ -99,6 +107,28 @@ if (env.SUPABASE_SERVICE_ROLE_KEY !== undefined && env.NEXT_PUBLIC_SUPABASE_URL 
 if (env.NEXT_PUBLIC_APP_ENV === "production") {
   console.error("run: NEXT_PUBLIC_APP_ENV in .env.e2e must not be production")
   process.exit(1)
+}
+
+// The Turnstile keys are the other half of the same rule: a real sitekey or a
+// real secret in an end-to-end run is a live challenge in front of every form and
+// a real redemption against Cloudflare's production service. Only Cloudflare's
+// published test pair is accepted, and it is forced into the app below so a stale
+// local .env.e2e cannot point the run at a live widget.
+for (const [name, expected] of [
+  ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", TURNSTILE_TEST_SITE_KEY],
+  ["TURNSTILE_SECRET_KEY", TURNSTILE_TEST_SECRET_KEY],
+]) {
+  const configured = env[name]
+
+  if (configured !== undefined && configured !== "" && configured !== expected) {
+    console.error(
+      `run: ${name} in .env.e2e must be Cloudflare's test key (${expected}) or unset. ` +
+        "See https://developers.cloudflare.com/turnstile/troubleshooting/testing/",
+    )
+    process.exit(1)
+  }
+
+  env[name] = expected
 }
 
 const appPort = env.E2E_APP_PORT ?? "3000"

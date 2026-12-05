@@ -29,3 +29,7 @@ yarn-error.log*
 next-env.d.ts
 # The rendered review pages: only the screenshots are kept.
 docs/design-review/*/html/
+
+# Playwright output: the report and the per-test traces are build artifacts.
+/test-results/
+/playwright-report/

@@ -319,7 +319,7 @@ describe("the fake Paystack finance endpoints parse", () => {
 
     expect(listed.length).toBe(1)
     expect(listed[0]?.reference).toBe("AFF-LIST-1")
-    expect(listed[0]?.amountKobo).toBe(100_000n)
+    expect(listed[0]?.amountKobo).toBe(BigInt(100_000))
 
     const refunds = await finance.listDayRefunds({ from, to })
     expect(refunds).toEqual([])

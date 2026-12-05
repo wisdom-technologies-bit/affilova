@@ -65,6 +65,8 @@ export interface FakePaystackOptions {
   webhookSecret?: string
   /** The host the browser uses to reach this fake. Defaults to the bound address. */
   publicHost?: string
+  /** Port to bind. 0 or absent picks a free one. */
+  port?: number
 }
 
 export interface FakePaystackState {

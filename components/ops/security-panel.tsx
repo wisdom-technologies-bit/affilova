@@ -4,10 +4,15 @@ import {
   Warning,
   Check,
   CircleNotch,
+  SealCheck,
+  ShieldWarning,
+  WarningCircle,
   X,
+  type IconComponent,
 } from "@/components/ds/icons"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
+import { InlineAlert } from "@/components/ds/inline-alert"
 import { Section as DsSection } from "@/components/ds/section"
 import { formatLagosDateTime, scanStatusLabel, timeAgo } from "@/lib/catalog/format"
 // The five words, from the module that owns them. The card renders the list in
@@ -22,6 +27,11 @@ import type {
   SendTestEmailResult,
 } from "@/lib/ops/actions"
 import type { ScannerHealth, SelfTestRow } from "@/lib/ops/scanner-selftest"
+import {
+  getAuthCaptchaProbeStateAction,
+  runAuthCaptchaProbeAction,
+} from "@/lib/security/auth-captcha-probe-actions"
+import type { CaptchaProbeRun, CaptchaProbeVerdict } from "@/lib/security/auth-captcha-probe"
 
 // The admin Security page.
 //
@@ -146,7 +156,16 @@ function emailReasonWord(reason: string): string {
   return EMAIL_REASON_WORDS[reason] ?? reason
 }
 
-function Badge({ tone, children }: { tone: "good" | "bad" | "neutral"; children: string }) {
+function Badge({
+  tone,
+  children,
+  icon: Icon,
+}: {
+  tone: "good" | "bad" | "neutral"
+  children: string
+  /** Optional, and decorative: the word next to it carries the state. */
+  icon?: IconComponent
+}) {
   const classes =
     tone === "good"
       ? "border-success/40 bg-success-subtle text-success"
@@ -158,6 +177,7 @@ function Badge({ tone, children }: { tone: "good" | "bad" | "neutral"; children:
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption font-medium ${classes}`}
     >
+      {Icon === undefined ? null : <Icon aria-hidden="true" className="h-3.5 w-3.5" />}
       {children}
     </span>
   )
@@ -956,6 +976,218 @@ function SelfTestSection() {
   )
 }
 
+// ---------------------------------------------------------------------------
+// Sign-in bot protection
+// ---------------------------------------------------------------------------
+
+/**
+ * Where the setup note lives: the repository this console is deployed from. The
+ * card links to it rather than restating the whole dashboard walkthrough, and
+ * the note holds the exact steps plus the pages they came from.
+ */
+const AUTH_SETUP_DOC_URL =
+  "https://github.com/wisdom-technologies-bit/affilova/blob/main/docs/auth-setup.md"
+
+/** The chip for each verdict: a word, a tone, and a decorative icon. */
+const PROBE_VERDICT: Readonly<
+  Record<CaptchaProbeVerdict, { label: string; tone: "good" | "bad" | "neutral"; icon: IconComponent }>
+> = {
+  enforced: { label: "Enforced", tone: "good", icon: SealCheck },
+  not_enforced: { label: "Not enforced", tone: "bad", icon: ShieldWarning },
+  could_not_check: { label: "Could not check", tone: "neutral", icon: WarningCircle },
+}
+
+/**
+ * Why the probe could not get an answer, as a sentence a person reads. The
+ * words name what happened, never a value: no address, no token, no body.
+ */
+const PROBE_REASON_WORDS: Readonly<Record<string, string>> = {
+  timeout: "The project did not answer within five seconds.",
+  network: "The project could not be reached from here.",
+  rate_limited: "Supabase rate-limited the attempt (429). Try again in a few minutes.",
+  server_error: "Supabase answered with a server error.",
+  unauthorized: "The project URL or the anon key was refused.",
+  unexpected_response: "Supabase answered with something this probe does not recognise.",
+  not_configured: "The Supabase URL or the anon key is not set for this deployment.",
+}
+
+/** What the run found, in one sentence, for the live region. */
+function probeSentence(run: CaptchaProbeRun): string {
+  if (run.verdict === "enforced") {
+    return "Enforced. The project refused a sign-in that carried an invalid token, so the check is live."
+  }
+
+  if (run.verdict === "not_enforced") {
+    return "Not enforced. The project answered an invalid token with the wrong-password message, so the token is being ignored."
+  }
+
+  return `Could not check. ${PROBE_REASON_WORDS[run.reason] ?? "The answer did not describe the setting."}`
+}
+
+/**
+ * The card, in whatever state it is in.
+ *
+ * Split from the loader below so every state (no run yet, running, a verdict, a
+ * refusal) is a plain prop and can be rendered and read in a test.
+ */
+export function SignInBotProtectionCard({
+  run,
+  loaded,
+  running,
+  error,
+  onCheck,
+}: {
+  /** The last run, from the audit row or from the run just made. */
+  run: CaptchaProbeRun | null
+  /** False until the history has been read once, so "none yet" is not a guess. */
+  loaded: boolean
+  running: boolean
+  error: string | null
+  onCheck: () => void
+}) {
+  const chip = run === null ? null : PROBE_VERDICT[run.verdict]
+
+  return (
+    <Section
+      title="Sign-in bot protection"
+      description="Whether this project's Supabase actually checks the Turnstile token that sign-in, sign-up and password reset send. The probe makes one sign-in attempt with a reserved address and a deliberately invalid token, so no real account is touched."
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          {run === null || chip === null ? (
+            <Badge tone="neutral" icon={CircleNotch}>
+              {loaded ? "Not checked yet" : "Loading…"}
+            </Badge>
+          ) : (
+            <Badge tone={chip.tone} icon={chip.icon}>
+              {chip.label}
+            </Badge>
+          )}
+
+          <p className="mt-2 text-caption text-text-muted">
+            {run === null
+              ? "No run has been recorded yet."
+              : `Last run ${formatLagosDateTime(run.ranAt)}, Lagos time.`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onCheck}
+          disabled={running}
+          aria-busy={running}
+          className="inline-flex min-h-control-md w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-dense font-medium text-white transition-colors duration-150 hover:bg-brand-700 focus-ring disabled:opacity-60 sm:w-auto"
+        >
+          {running ? <CircleNotch aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
+          {running ? "Checking…" : "Check now"}
+        </button>
+      </div>
+
+      <div aria-live="polite" className="mt-4">
+        {error === null ? null : (
+          <p
+            role="alert"
+            className="rounded-md border border-danger/40 bg-danger-subtle px-3 py-2 text-dense text-danger"
+          >
+            {error}
+          </p>
+        )}
+
+        {run === null ? null : <p className="text-dense text-foreground">{probeSentence(run)}</p>}
+      </div>
+
+      {run === null || run.verdict !== "not_enforced" ? null : (
+        <InlineAlert tone="warning" title="Turn the check on in Supabase" className="mt-4">
+          <div className="space-y-2">
+            <p>
+              The forms send a token, but the project is not redeeming it, so the widget protects
+              nothing. Three steps in the Supabase dashboard:
+            </p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Open the project, then Authentication.</li>
+              <li>
+                Open Attack Protection (called Bot and Abuse Protection in some versions) and turn
+                on Enable CAPTCHA protection.
+              </li>
+              <li>Choose Cloudflare Turnstile, paste the Turnstile secret key, and save.</li>
+            </ol>
+            <p>
+              The exact steps, and the hostnames the widget must be registered on, are in{" "}
+              <a href={AUTH_SETUP_DOC_URL} className="font-medium underline underline-offset-2">
+                docs/auth-setup.md
+              </a>
+              .
+            </p>
+          </div>
+        </InlineAlert>
+      )}
+    </Section>
+  )
+}
+
+/** The card with its history and its button wired up. */
+function SignInBotProtectionSection() {
+  const [run, setRun] = useState<CaptchaProbeRun | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // The last run comes from the audit row, so a visit to the page shows what the
+  // project did last time without making another request to it.
+  useEffect(() => {
+    let active = true
+
+    void getAuthCaptchaProbeStateAction().then((answer) => {
+      if (!active) {
+        return
+      }
+
+      if (answer.ok) {
+        setRun(answer.lastRun)
+      } else {
+        setError(answer.error)
+      }
+
+      setLoaded(true)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function check(): Promise<void> {
+    if (running) {
+      return
+    }
+
+    setRunning(true)
+    setError(null)
+
+    const answer = await runAuthCaptchaProbeAction()
+
+    if (answer.ok) {
+      setRun(answer.run)
+    } else {
+      setError(answer.error)
+    }
+
+    setRunning(false)
+  }
+
+  return (
+    <SignInBotProtectionCard
+      run={run}
+      loaded={loaded}
+      running={running}
+      error={error}
+      onCheck={() => {
+        void check()
+      }}
+    />
+  )
+}
+
 export function SecurityPanel({
   overview,
   overviewError,
@@ -985,9 +1217,12 @@ export function SecurityPanel({
           <PaymentsSection payments={overview.payments} />
           <PayoutsSection payouts={overview.payouts} />
           <EmailSection email={overview.email} now={now} />
+          <SignInBotProtectionSection />
           <EventsSection events={overview.events} now={now} />
         </>
       )}
+
+      {overview === null ? <SignInBotProtectionSection /> : null}
 
       <SelfTestSection />
     </div>

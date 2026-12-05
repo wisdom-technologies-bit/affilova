@@ -13,9 +13,22 @@ vi.mock("@/lib/ops/actions", () => ({
   sendTestEmailAction: vi.fn(),
 }))
 
-import { SecurityPanel, SelfTestResults } from "@/components/ops/security-panel"
+// The card loads its history and runs its probe through server actions, which
+// need a request and a database. Here the card is rendered in each state
+// directly, so the actions are only there to satisfy the import.
+vi.mock("@/lib/security/auth-captcha-probe-actions", () => ({
+  getAuthCaptchaProbeStateAction: vi.fn(),
+  runAuthCaptchaProbeAction: vi.fn(),
+}))
+
+import {
+  SecurityPanel,
+  SelfTestResults,
+  SignInBotProtectionCard,
+} from "@/components/ops/security-panel"
 import type { SecurityOverview } from "@/lib/ops/actions"
 import type { SelfTestRow } from "@/lib/ops/scanner-selftest"
+import type { CaptchaProbeRun } from "@/lib/security/auth-captcha-probe"
 
 const NOW = "2026-11-18T13:00:00.000Z"
 
@@ -509,5 +522,133 @@ describe("the Security page, email section", () => {
 
     expect(html).toContain("Send test email")
     expect(html).toContain("to your own address")
+  })
+})
+
+const ENFORCED: CaptchaProbeRun = {
+  verdict: "enforced",
+  reason: "captcha_failed",
+  status: 400,
+  ranAt: "2026-12-05T09:00:00.000Z",
+}
+
+const NOT_ENFORCED: CaptchaProbeRun = {
+  verdict: "not_enforced",
+  reason: "invalid_credentials",
+  status: 400,
+  ranAt: "2026-12-05T09:30:00.000Z",
+}
+
+const COULD_NOT_CHECK: CaptchaProbeRun = {
+  verdict: "could_not_check",
+  reason: "timeout",
+  status: null,
+  ranAt: "2026-12-05T09:45:00.000Z",
+}
+
+function renderProbe(
+  overrides: {
+    run?: CaptchaProbeRun | null
+    loaded?: boolean
+    running?: boolean
+    error?: string | null
+  } = {},
+): string {
+  return renderToStaticMarkup(
+    createElement(SignInBotProtectionCard, {
+      run: overrides.run ?? null,
+      loaded: overrides.loaded ?? true,
+      running: overrides.running ?? false,
+      error: overrides.error ?? null,
+      onCheck: () => undefined,
+    }),
+  )
+}
+
+describe("the Security page, sign-in bot protection", () => {
+  it("names the card in the words the note uses", () => {
+    const html = renderProbe()
+
+    expect(html).toContain("Sign-in bot protection")
+    expect(html).toContain("Check now")
+  })
+
+  it("says Enforced, in a word, when the project refuses the token", () => {
+    const html = renderProbe({ run: ENFORCED })
+
+    expect(html).toContain("Enforced")
+    expect(html).not.toContain("Not enforced")
+    expect(html).toContain("the check is live")
+  })
+
+  it("says Not enforced, and gives the three dashboard steps", () => {
+    const html = renderProbe({ run: NOT_ENFORCED })
+
+    expect(html).toContain("Not enforced")
+    expect(html).toContain('role="alert"')
+    expect(html).toContain("Authentication")
+    expect(html).toContain("Attack Protection")
+    expect(html).toContain("Enable CAPTCHA protection")
+    expect(html).toContain("Cloudflare Turnstile")
+    expect(html).toContain("docs/auth-setup.md")
+  })
+
+  it("says Could not check, with the reason, and offers no steps", () => {
+    const html = renderProbe({ run: COULD_NOT_CHECK })
+
+    expect(html).toContain("Could not check")
+    expect(html).toContain("did not answer within five seconds")
+    expect(html).not.toContain("Enable CAPTCHA protection")
+  })
+
+  it("shows the time of the last run in Lagos time", () => {
+    // 09:30 UTC is 10:30 in Lagos, which is UTC+1 all year.
+    const html = renderProbe({ run: NOT_ENFORCED })
+
+    expect(html).toContain("Last run")
+    expect(html).toContain("10:30")
+  })
+
+  it("says there is no run yet, rather than showing a verdict", () => {
+    const html = renderProbe({ run: null })
+
+    expect(html).toContain("Not checked yet")
+    expect(html).toContain("No run has been recorded yet")
+    expect(html).not.toContain("Enforced")
+  })
+
+  it("says it is loading before the history has been read", () => {
+    const html = renderProbe({ run: null, loaded: false })
+
+    expect(html).toContain("Loading")
+    expect(html).not.toContain("Not checked yet")
+  })
+
+  it("marks the button busy while a run is in flight", () => {
+    const html = renderProbe({ run: ENFORCED, running: true })
+
+    expect(html).toContain('aria-busy="true"')
+    expect(html).toContain("Checking")
+    expect(html).toContain("disabled")
+  })
+
+  it("reports a refusal in a live region, as an alert", () => {
+    const html = renderProbe({
+      run: ENFORCED,
+      error: "Too many attempts. Please wait a few minutes and try again.",
+    })
+
+    expect(html).toContain('aria-live="polite"')
+    expect(html).toContain('role="alert"')
+    expect(html).toContain("Too many attempts")
+  })
+
+  it("is on the page even when the overview could not be read", () => {
+    const html = renderToStaticMarkup(
+      createElement(SecurityPanel, { overview: null, overviewError: "Something went wrong.", nowIso: NOW }),
+    )
+
+    expect(html).toContain("Sign-in bot protection")
+    expect(html).toContain("Something went wrong.")
   })
 })

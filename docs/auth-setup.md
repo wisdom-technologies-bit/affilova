@@ -166,6 +166,122 @@ If CAPTCHA protection is enabled in Supabase, every action that can create or
 use a session must send a token, so the forms need the widget before this is
 switched on.
 
+### 6a. Does the project actually check the token?
+
+The app cannot see the dashboard toggle. It hands `options.captchaToken` to
+Supabase and Supabase either redeems it or ignores it, and both projects answer
+the app the same way, so a project with the toggle off looks exactly like one
+with it on until a bot signs up.
+
+The **Sign-in bot protection** card on the admin Security page asks the project
+directly. It makes one password sign-in attempt against the project's own Auth
+REST endpoint with a reserved address (`affilova-captcha-probe@example.invalid`,
+which RFC 2606 sets aside and no mailbox can own), a password generated for that
+attempt and thrown away, and the deliberately invalid token
+`affilova-probe-invalid`. No real account, no real credential, no address or
+token in any log or audit row.
+
+The steps, in this order, are what the card is checking for:
+
+1. Open the Supabase dashboard and select the project.
+2. Open **Authentication**.
+3. Open **Attack Protection**. Some versions call this section **Bot and Abuse
+   Protection**, and the documentation places it under **Settings →
+   Authentication → Bot and Abuse Protection**. Match the words, not the menu
+   position.
+4. Turn on **Enable CAPTCHA protection**.
+5. Choose **Cloudflare Turnstile** from the provider dropdown.
+6. Paste the Turnstile **secret key** (Cloudflare → Turnstile → your widget →
+   Secret Key). The site key is the browser's; this box is the secret one.
+7. Save.
+8. Back on the Security page, press **Check now**. A run is recorded in the audit
+   log (`ops.auth_captcha_probe`) with who ran it, when, and the verdict. One run
+   a minute, admin only.
+
+### 6b. Every host the widget is rendered on
+
+The Turnstile widget is registered in the Cloudflare dashboard against a
+hostname list, and a host that is not on it cannot solve a challenge: the widget
+reports an error (for example 110200) and the form stays disabled. The list has
+to cover **every host the sign-in, sign-up and forgot-password pages are served
+from**:
+
+- `affilova.vercel.app`
+- `affiliates.affilova.vercel.app`
+- `merchants.affilova.vercel.app`
+- `account.affilova.vercel.app`
+- `admin.affilova.vercel.app`
+- `localhost` (local work)
+
+`docs/turnstile.md` holds the widget's own registered list, which also includes
+`127.0.0.1` and the custom domain for later. The two lists have to agree, and a
+custom domain added later has to be added in both places, in Cloudflare and in
+**Authentication → URL Configuration** above.
+
+Branch preview URLs (`affilova-git-<branch>-<team>.vercel.app`) are not
+registered hostnames. Test on one of the hosts above.
+
+### 6c. What the probe's answer means
+
+| Supabase answered | The card says | Why |
+| --- | --- | --- |
+| `captcha_failed` (HTTP 400) | **Enforced** | The project tried to redeem the token, could not, and refused before looking at the account. The documented code for "CAPTCHA challenge could not be verified with the CAPTCHA provider" |
+| `invalid_credentials` (HTTP 400) | **Not enforced** | The project reached the account lookup, which only happens when the token was never checked. The reserved address does not exist, so the refusal is the ordinary wrong-password answer |
+| 429, 5xx, 401/403, an unrecognised body, a timeout or no network | **Could not check** | The answer says nothing about the toggle. It is never read as a pass |
+
+The two refusals share the status 400, so the probe reads the `error_code` and not
+the status. It also sends the anon key as `apikey` only: Supabase skips the
+CAPTCHA check when the request carries an admin credential, so an `Authorization`
+header would make the probe lie.
+
+One attempt, five second timeout, no retry, one run a minute per admin.
+
+### 6d. E2E: Cloudflare's test keys, against a local Supabase with CAPTCHA off
+
+The E2E suite runs against the local Supabase in `supabase/config.toml`, which
+has no `[auth.captcha]` section, so CAPTCHA is **off** there and the local project
+accepts a form submission with any token. The browser gets its token from
+Cloudflare's published test sitekey `1x00000000000000000000AA` (always passes),
+and nothing in the suite relies on a real verification, because the test secret
+always answers `success: true` for `example.com` with no action. See
+`docs/e2e.md`, "Turnstile: Cloudflare's test keys, and what they do not cover".
+
+Consequence for this probe: **a local run reports Not enforced**, and that is
+correct. The local project really does ignore the token. Only a deployed project
+with the dashboard toggle on reports Enforced, so the card is not part of the
+E2E assertions.
+
+### 6e. Where this came from
+
+Read on 5 December 2026:
+
+- <https://supabase.com/docs/guides/auth/auth-captcha> ("Enable CAPTCHA
+  Protection"): the two providers, the dashboard path **Settings →
+  Authentication → Bot and Abuse Protection → Enable CAPTCHA protection**, the
+  provider dropdown, the secret key box, and the note that `localhost` has to be
+  on the Cloudflare allowlist for local work.
+- <https://supabase.com/docs/guides/auth/debugging/error-codes> ("Auth error
+  codes"): `captcha_failed` is "CAPTCHA challenge could not be verified with the
+  CAPTCHA provider. Check your CAPTCHA integration."
+
+**UNVERIFIED by the documentation**, and taken from the Supabase Auth
+implementation instead (<https://github.com/supabase/auth>, `internal/api/middleware.go`
+and `internal/api/token.go`):
+
+- The response envelope, `{"code":400,"error_code":"captcha_failed","msg":"..."}`.
+  The error codes page names the code, not the JSON around it.
+- That the check runs before the account lookup, which is what makes the
+  `invalid_credentials` answer proof that the token was ignored.
+- That `grant_type=password` is checked while `pkce`, `refresh_token` and
+  `id_token` are exempt.
+- That a request carrying an admin credential skips the check.
+
+**UNVERIFIED**: the exact dashboard label in the release you are using. The
+documentation says **Bot and Abuse Protection**; the sidebar of the same
+documentation says **Bot Detection (CAPTCHA)**; this note says **Attack
+Protection** because earlier sections of this file already do. The toggle's own
+label, **Enable CAPTCHA protection**, is the part to look for.
+
 ## 7. Email templates
 
 **Authentication → Emails → Templates.** Replace the content of four templates.
@@ -255,6 +371,9 @@ email copy, so it can be reviewed in one place.
 | `lib/identity/session.ts` | `getAuthUser()` and `getUserRoles()` for server code |
 | `lib/supabase/middleware.ts` | `updateSession()`, the session refresh step. Not wired into `middleware.ts` yet |
 | `app/auth/actions.ts` | Server actions: sign up, sign in, Google, sign out, reset, update password |
+| `lib/security/auth-captcha-probe.ts` | The probe: one sign-in attempt with a reserved address and an invalid token, and what the answer means |
+| `lib/security/auth-captcha-probe-actions.ts` | The two admin actions behind the card: the last run, and a run (admin only, one a minute, audited) |
+| `components/ops/security-panel.tsx` | The "Sign-in bot protection" card on the admin Security page |
 | `app/auth/callback/route.ts` | OAuth code exchange |
 | `app/auth/confirm/route.ts` | `token_hash` verification for the email links |
 

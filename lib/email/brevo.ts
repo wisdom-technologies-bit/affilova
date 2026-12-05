@@ -1,5 +1,6 @@
 import "server-only"
 
+import { brevoEndpointOverride } from "@/lib/e2e"
 import { getServerEnv } from "@/lib/env"
 import { logger } from "@/lib/logger"
 import {
@@ -57,6 +58,11 @@ export interface BrevoDeps {
   replyTo: EmailSender | null
   /** Injected so tests need no network. */
   fetch: typeof fetch
+  /**
+   * Where to POST. Absent means BREVO_ENDPOINT. Set only by the guarded test
+   * seam in lib/e2e.ts, and only outside production.
+   */
+  endpoint?: string
   sleep?: (ms: number) => Promise<void>
   /**
    * Where the final failure is recorded. Injected so a test can watch it without
@@ -122,7 +128,7 @@ async function attempt(deps: BrevoDeps, input: SendEmailInput): Promise<AttemptO
   const timer = setTimeout(() => controller.abort(), BREVO_TIMEOUT_MS)
 
   try {
-    const response = await deps.fetch(BREVO_ENDPOINT, {
+    const response = await deps.fetch(deps.endpoint ?? BREVO_ENDPOINT, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -285,9 +291,13 @@ export async function sendEmail(input: SendEmailInput, deps?: BrevoDeps): Promis
       return { ok: false, reason: "not_configured" }
     }
 
+    // Guarded test seam (lib/e2e.ts): undefined in every real deployment.
+    const endpoint = brevoEndpointOverride()
+
     resolved = {
       apiKey,
       from: { name: "Affilova", email: fromAddress },
+      ...(endpoint === undefined ? {} : { endpoint }),
       replyTo:
         replyToAddress === undefined || replyToAddress.trim() === ""
           ? null

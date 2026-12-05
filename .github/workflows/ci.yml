@@ -40,5 +40,16 @@ jobs:
       - name: Build
         run: pnpm build
         env:
-          # Placeholder only: this job proves the app compiles, not that it runs.
+          # Placeholders only: this job proves the app compiles, not that it runs.
+          # lib/env.ts validates the whole public set at build time, so every
+          # required public variable has to be present or the build fails while
+          # collecting page data. NEXT_PUBLIC_APP_URL alone is not enough.
+          NEXT_PUBLIC_APP_ENV: production
           NEXT_PUBLIC_APP_URL: https://affilova.example.com
+          NEXT_PUBLIC_HOST_PUBLIC: affilova.example.com
+          NEXT_PUBLIC_HOST_AFFILIATE: affiliates.affilova.example.com
+          NEXT_PUBLIC_HOST_MERCHANT: merchants.affilova.example.com
+          NEXT_PUBLIC_HOST_ACCOUNT: account.affilova.example.com
+          NEXT_PUBLIC_HOST_ADMIN: admin.affilova.example.com
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key

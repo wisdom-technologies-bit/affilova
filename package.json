@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "typecheck:ratchet": "node scripts/typecheck-ratchet.mjs",
-    "emails:export": "EMAILS_EXPORT=1 vitest run scripts/export-auth-emails.test.ts"
+    "emails:export": "EMAILS_EXPORT=1 vitest run scripts/export-auth-emails.test.ts",
+    "e2e": "node scripts/e2e/run.mjs",
+    "e2e:sql": "./supabase/tests/money_loop_test.sh"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",
@@ -79,6 +81,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24",
     "@types/qrcode": "^1.5.6",

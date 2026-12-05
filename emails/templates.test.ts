@@ -1,64 +1,56 @@
 import { toPlainText } from "@react-email/render"
+import { createElement } from "react"
 import { describe, expect, it } from "vitest"
 
-import { createElement } from "react"
-
 import { emailTemplateCatalog, type EmailTemplateEntry } from "@/emails/catalog"
+import { PLAIN_TEXT_OPTIONS, renderEmail } from "@/emails/render"
 import {
   PurchaseReceipt,
   purchaseReceiptSample,
   purchaseReceiptSubject,
 } from "@/emails/templates/purchase-receipt"
-import { PLAIN_TEXT_OPTIONS, renderEmail } from "@/emails/render"
 import { contrastRatio } from "@/lib/design/contrast"
-import { EMAIL_COLOURS, EMAIL_MAX_WIDTH } from "@/lib/design/tokens"
+import {
+  EMAIL_COLOURS,
+  EMAIL_CONTRAST_PAIRS,
+  EMAIL_DARK_COLOURS,
+  EMAIL_DARK_TINTS,
+  EMAIL_MAX_WIDTH,
+  EMAIL_TINTS,
+} from "@/lib/design/tokens"
+import { SUBJECT_TITLE_MAX } from "@/emails/types"
+import { checkCopy, preheaderFromHtml, visibleTextFromHtml } from "@/lib/email/copy-gate"
 
 // Every template, checked against the rules that make an email work in a client
 // we do not control.
 //
 // These are properties, not appearances: a mail client strips the stylesheet, so
-// the only style is inline; a client with images off shows the alt text; a client
-// that blocks the button's background still has to leave a way through, so the
-// link is printed under it; a link that is not absolute https is a broken link in
-// every client that proxies it. Each one is asserted for every template in the
-// catalogue, so a new template is covered by adding it to the catalogue.
+// the only style that survives is inline; a client with images off shows the alt
+// text; a client that blocks a button's background still has to leave a way
+// through, so the link is printed under it; a link that is not absolute https is a
+// broken link in every client that proxies it. Each one is asserted for every
+// template in the catalogue, so a new template is covered by adding it to the
+// catalogue.
 //
 // What is not asserted here: that an email looks right. That is the style guide
-// and the review screenshots, in docs/design-review/emails.
+// and the review screenshots, in docs/design-review/emails-2.
 
 const entries = emailTemplateCatalog()
 
 function each(name: string, run: (entry: EmailTemplateEntry) => void | Promise<void>): void {
   for (const entry of entries) {
-    // The callback is awaited, not just called: one of the checks renders a
-    // template asynchronously, and a promise left floating would keep React's
-    // async render running after the test ended.
     it(`${name}: ${entry.name}`, async () => {
       await run(entry)
     })
   }
 }
 
-/**
- * Every anchor's href, decoded, in document order.
- *
- * Anchors only: React Email also writes the logo into a <link rel="preload">,
- * which is a fetch hint rather than a link a reader can follow, and the image's
- * own src is checked with the other images.
- */
+/** Every anchor's href, decoded, in document order. */
 function hrefs(html: string): string[] {
-  return [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((match) =>
-    match[1].replace(/&amp;/g, "&"),
-  )
+  return [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((match) => match[1].replace(/&amp;/g, "&"))
 }
 
-/**
- * Links that wrap an image: the logo in the header.
- *
- * The text version shows the image's alt text instead of the image, and a text
- * reader has nothing to click, so these are the one kind of link that does not
- * have to appear in the text. Every other link does.
- */
+/** Links that wrap an image: the wordmark in the band. */
 function imageLinkHrefs(html: string): Set<string> {
   return new Set(
     [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>\s*<img/g)].map((match) =>
@@ -67,57 +59,92 @@ function imageLinkHrefs(html: string): Set<string> {
   )
 }
 
+/** Every img element, as a string. */
+function images(html: string): string[] {
+  return [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0])
+}
+
 /** Every src in the markup, decoded. */
 function srcs(html: string): string[] {
   return [...html.matchAll(/<img[^>]*src="([^"]*)"/g)].map((match) => match[1].replace(/&amp;/g, "&"))
 }
 
-/** The colour from a `background-color:#RRGGBB` declaration, if there is one. */
-function backgroundColour(html: string): string | null {
-  const match = /background-color:\s*(#[0-9A-Fa-f]{6})/.exec(html)
+/** Every value of a style attribute, in document order. */
+function styleAttributes(html: string): string[] {
+  return [...html.matchAll(/style="([^"]*)"/g)].map((match) => match[1])
+}
+
+/** The background of the button cell: the one `bgcolor` in the document. */
+function buttonBackground(html: string): string | null {
+  const match = /<td[^>]*bgcolor="(#[0-9A-Fa-f]{6})"/.exec(html)
 
   return match === null ? null : match[1]
 }
 
+/** Every colour the palette allows, light and dark, including the tints. */
+const PALETTE = new Set(
+  [
+    ...Object.values(EMAIL_COLOURS),
+    ...Object.values(EMAIL_DARK_COLOURS),
+    ...Object.values(EMAIL_TINTS).flatMap((tint) => [tint.surface, tint.ink]),
+    ...Object.values(EMAIL_DARK_TINTS).flatMap((tint) => [tint.surface, tint.ink]),
+  ].map((value) => value.toUpperCase()),
+)
+
 describe("email templates: structure", () => {
   each("has exactly one h1", (entry) => {
-    const h1s = entry.html.match(/<h1[\s>]/g) ?? []
-
-    expect(h1s).toHaveLength(1)
+    expect(entry.html.match(/<h1[\s>]/g) ?? []).toHaveLength(1)
   })
 
-  each("has a lang on the html element", (entry) => {
+  each("declares its language and direction", (entry) => {
     expect(entry.html).toMatch(/<html[^>]*lang="en"/)
+    expect(entry.html).toMatch(/<html[^>]*dir="ltr"/)
   })
 
   each("carries a preview text, hidden from the body", (entry) => {
-    // React Email renders the preview into a div hidden with display:none at the
-    // top of the body. It is the line a client shows next to the subject, so it
-    // has to be there and it has to have words in it.
+    // The preheader is the line a client shows next to the subject. It has to be
+    // there, it has to have words in it, and it has to be out of the body: a
+    // client that showed it twice would read as a mistake.
     const preview = /<div style="display:none[^"]*"[^>]*>([^<]+)</.exec(entry.html)
 
     expect(preview, `${entry.name} has no preview text`).not.toBeNull()
     expect((preview?.[1] ?? "").trim().length).toBeGreaterThan(10)
+    expect(preheaderFromHtml(entry.html)).toBe((preview?.[1] ?? "").trim())
   })
 
   each("is designed for 600px and never wider", (entry) => {
     expect(entry.html).toContain(`max-width:${EMAIL_MAX_WIDTH}px`)
 
     for (const width of entry.html.match(/width:\s*(\d{3,4})px/g) ?? []) {
-      const value = Number(width.replace(/\D/g, ""))
-
-      expect(value).toBeLessThanOrEqual(EMAIL_MAX_WIDTH)
+      expect(Number(width.replace(/\D/g, ""))).toBeLessThanOrEqual(EMAIL_MAX_WIDTH)
     }
   })
 
-  each("prints the link under the button, so a blocked button is not a dead end", (entry) => {
-    // The fallback sentence is in every template that has a button, and it is
-    // followed by the link itself, not only by the button.
-    const hasButton = entry.html.includes("border-radius:6px")
-    const fallback = /If the button does not work, copy this link into your browser:/.test(entry.html)
+  each("is built from layout tables, and says so", (entry) => {
+    const tables = entry.html.match(/<table\b[^>]*>/g) ?? []
 
-    if (hasButton) {
-      expect(fallback).toBe(true)
+    expect(tables.length).toBeGreaterThan(3)
+
+    for (const table of tables) {
+      expect(table, `${entry.name}: a table without role=presentation`).toContain('role="presentation"')
+    }
+  })
+
+  each("has one primary button, and prints its link underneath", (entry) => {
+    // The Outlook-only VML copy of the button is how a button is made bulletproof:
+    // Outlook does not draw a CSS background on an anchor.
+    const vml = entry.html.match(/<v:roundrect\b/g) ?? []
+    const fallback = entry.html.includes(
+      "If the button does not work, copy this link into your browser:",
+    )
+
+    expect(vml.length).toBeLessThanOrEqual(1)
+    expect(fallback).toBe(vml.length === 1)
+
+    if (vml.length === 1) {
+      // 46px in the VML, 44px or more in the anchor's line height.
+      expect(entry.html).toMatch(/v:roundrect[^>]*height:46px/)
+      expect(entry.html).toMatch(/line-height:4[4-9]px/)
     }
   })
 })
@@ -127,8 +154,7 @@ describe("email templates: links", () => {
     for (const href of hrefs(entry.html)) {
       // The four Supabase Auth templates are rendered with Supabase's own
       // variables and are not sent by this app, so their links begin with
-      // {{ .SiteURL }} and become absolute at send time. The rest of the link
-      // is checked the same way.
+      // {{ .SiteURL }} and become absolute at send time.
       const rest = href.replace(/^\{\{\s*\.SiteURL\s*\}\}/, "")
 
       if (rest !== href) {
@@ -145,24 +171,52 @@ describe("email templates: links", () => {
     expect(entry.html).not.toMatch(/href="http:/i)
     expect(entry.html.toLowerCase()).not.toContain("javascript:")
     expect(entry.html).not.toMatch(/href="data:/i)
+    expect(entry.html).not.toMatch(/href="mailto:/i)
   })
 
-  each("every image is absolute https with alt text", (entry) => {
-    const images = [...entry.html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0])
+  each("links only to pages this product has", (entry) => {
+    // The footer's quiet row: the four public pages that exist. A link to a page
+    // that is not built is worse than no link, because it is a 404 in a receipt.
+    const allowed = ["/", "/contact", "/terms-of-service", "/privacy-policy", "/refund-policy"]
+    const footerLinks = hrefs(entry.html).filter((href) => href.includes("affilova.example") || href.includes("{{ .SiteURL }}"))
 
-    expect(images.length).toBeGreaterThan(0)
+    expect(footerLinks.length).toBeGreaterThan(2)
 
-    for (const image of images) {
+    for (const href of footerLinks) {
+      const path = href.replace(/^https:\/\/[^/]+/, "").replace(/^\{\{\s*\.SiteURL\s*\}\}/, "")
+
+      if (path.startsWith("/access/") || path.startsWith("/auth/confirm") || path.includes("/vat/") || path.includes("/transactions")) {
+        continue
+      }
+
+      expect(allowed, `${entry.name}: ${href}`).toContain(path === "" ? "/" : path)
+    }
+  })
+})
+
+describe("email templates: images", () => {
+  each("every image is absolute https with alt, width, height and display:block", (entry) => {
+    const all = images(entry.html)
+
+    expect(all.length).toBeGreaterThan(0)
+
+    for (const image of all) {
       expect(image).toMatch(/src="(https:\/\/|\{\{ \.SiteURL \}\}\/)/)
-      const alt = /alt="([^"]*)"/.exec(image)
-
-      expect(alt, `${entry.name}: an image without alt`).not.toBeNull()
-      expect((alt?.[1] ?? "").trim().length).toBeGreaterThan(0)
+      expect(image).toMatch(/alt="[^"]+"/)
+      expect(image).toMatch(/width="\d+"/)
+      expect(image).toMatch(/height="\d+"/)
+      expect(image).toMatch(/display:block/)
     }
 
     for (const src of srcs(entry.html)) {
       expect(src.startsWith("https://") || src.startsWith("{{ .SiteURL }}/")).toBe(true)
     }
+  })
+
+  each("renders no image at all when a product has no cover", (entry) => {
+    // One image is the wordmark in the band. A product row with no cover adds
+    // none: no placeholder, no empty box, no broken image.
+    expect(images(entry.html).length).toBe(1)
   })
 })
 
@@ -180,39 +234,27 @@ describe("email templates: text version", () => {
   })
 
   each("carries the key facts and no markup", (entry) => {
-    // A subject is the one line a reader sees before opening: whatever the
-    // subject promises has to be in the body, or the message reads as a trick.
     expect(entry.text.length).toBeGreaterThan(80)
     expect(entry.text).not.toContain("<")
     expect(entry.text).not.toContain("&nbsp;")
     expect(entry.text).not.toContain("&#x27;")
     expect(entry.text).not.toMatch(/\u200b/)
 
-    // Every amount or code the HTML shows is in the text too.
     for (const amount of new Set(entry.html.match(/₦[\d,]+/g) ?? [])) {
       expect(entry.text).toContain(amount)
     }
   })
 
   each("is the render package's own converter, not a second text format", (entry) => {
-    // The package's plainText option is this one call, in
-    // @react-email/render 2.3.1: `toPlainText(html, options.htmlToTextOptions)`.
-    // Its async render() cannot be used here at all (see emails/render.ts), so
-    // the converter it delegates to is what both the runtime and this test call,
-    // with the same options. If the package ever changes that delegation, this
-    // stops being true and the comment in emails/render.ts needs revisiting.
-    const converted = toPlainText(entry.html, PLAIN_TEXT_OPTIONS)
-
-    expect(converted).toBe(entry.text)
-    // And it really did the conversion: the markup is not in the text.
-    expect(converted).not.toContain("<p")
-    expect(converted).not.toContain("style=")
+    expect(toPlainText(entry.html, PLAIN_TEXT_OPTIONS)).toBe(entry.text)
+    expect(entry.text).not.toContain("<p")
+    expect(entry.text).not.toContain("style=")
   })
 })
 
 describe("email templates: weight and independence", () => {
-  each("is under 100 KB", (entry) => {
-    expect(Buffer.byteLength(entry.html, "utf8")).toBeLessThan(100 * 1024)
+  each("is under 94 KB, so Gmail does not clip it", (entry) => {
+    expect(Buffer.byteLength(entry.html, "utf8")).toBeLessThan(94 * 1024)
   })
 
   each("has no external stylesheet, no external font and no script", (entry) => {
@@ -227,61 +269,100 @@ describe("email templates: weight and independence", () => {
   })
 
   each("uses only colours from lib/design/tokens.ts", (entry) => {
-    // The entities &#8202; and friends look like a hex value to a loose pattern,
-    // so a colour has to be preceded by something that is not "&" or a word.
     const hexes = [...new Set((entry.html.match(/(?<![&\w])#[0-9A-Fa-f]{3,8}\b/g) ?? []))].map((hex) =>
       hex.toUpperCase(),
     )
-    const allowed = new Set(Object.values(EMAIL_COLOURS).map((value) => value.toUpperCase()))
 
     for (const hex of hexes) {
-      expect(allowed.has(hex), `${entry.name} uses ${hex}, which is not a token`).toBe(true)
+      expect(PALETTE.has(hex), `${entry.name} uses ${hex}, which is not a token`).toBe(true)
     }
   })
 
-  each("asks for a system font stack and no download", (entry) => {
+  each("asks for a system font stack and downloads nothing", (entry) => {
     expect(entry.html).toContain("-apple-system")
     expect(entry.html).not.toContain("https://fonts.")
+    // The headline face is a serif every install already has.
+    expect(entry.html).toContain("Georgia")
+  })
+})
+
+describe("email templates: what an old client cannot do", () => {
+  each("uses no flex, no grid, no position and no background image", (entry) => {
+    for (const style of styleAttributes(entry.html)) {
+      expect(style, `${entry.name}: ${style}`).not.toMatch(/display:\s*flex/i)
+      expect(style, `${entry.name}: ${style}`).not.toMatch(/display:\s*grid/i)
+      expect(style, `${entry.name}: ${style}`).not.toMatch(/(^|;)\s*position:/i)
+      expect(style, `${entry.name}: ${style}`).not.toMatch(/background-image/i)
+    }
+  })
+
+  each("carries the dark-mode and phone rules, from the tokens", (entry) => {
+    expect(entry.html).toContain("@media (prefers-color-scheme: dark)")
+    expect(entry.html).toContain("@media (max-width: 480px)")
+    expect(entry.html).toContain('content="light dark"')
+    expect(entry.html).toContain("color-scheme: light dark")
+    // The dark page is a warm near-black, not an inversion to white-on-white.
+    expect(entry.html).toContain(EMAIL_DARK_COLOURS.page)
+    expect(entry.html).toContain(EMAIL_DARK_COLOURS.card)
+  })
+
+  each("keeps its text readable when a client inverts the colours", (entry) => {
+    // Gmail's apps invert on their own. The one thing that must never happen is
+    // white text on a white surface, or pure black on a pure black one.
+    const inks = [EMAIL_COLOURS.ink, EMAIL_DARK_COLOURS.ink, EMAIL_COLOURS.body, EMAIL_DARK_COLOURS.body]
+
+    for (const ink of inks) {
+      expect(ink.toUpperCase()).not.toBe("#FFFFFF")
+      expect(ink.toUpperCase()).not.toBe("#000000")
+    }
   })
 })
 
 describe("email templates: contrast", () => {
-  const WHITE = EMAIL_COLOURS.card
-
-  each("body text is at least 4.5:1 on the card", (entry) => {
-    // The three text colours the templates use, against the card they sit on.
-    for (const colour of [EMAIL_COLOURS.ink, EMAIL_COLOURS.muted, EMAIL_COLOURS.subtle]) {
-      expect(contrastRatio(colour, WHITE)).toBeGreaterThanOrEqual(4.5)
+  it("every pair in the palette is at 4.5:1, light and dark", () => {
+    for (const pair of EMAIL_CONTRAST_PAIRS) {
+      expect(
+        contrastRatio(pair.foreground, pair.background),
+        `${pair.name}: ${pair.foreground} on ${pair.background}`,
+      ).toBeGreaterThanOrEqual(pair.minimum)
     }
   })
 
-  each("the button label is at least 4.5:1 on the button", (entry) => {
-    expect(contrastRatio(EMAIL_COLOURS.onBrand, EMAIL_COLOURS.brand)).toBeGreaterThanOrEqual(4.5)
-  })
+  it("the pairs cover every text colour the templates use", () => {
+    const measured = new Set(EMAIL_CONTRAST_PAIRS.flatMap((pair) => [pair.foreground, pair.background]))
 
-  each("a semantic pair is at least 4.5:1 on its pale surface", (entry) => {
-    const pairs: ReadonlyArray<readonly [string, string]> = [
-      [EMAIL_COLOURS.danger, EMAIL_COLOURS.dangerSurface],
-      [EMAIL_COLOURS.warning, EMAIL_COLOURS.warningSurface],
-      [EMAIL_COLOURS.success, EMAIL_COLOURS.successSurface],
-    ]
-
-    for (const [foreground, background] of pairs) {
-      expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5)
+    for (const colour of [EMAIL_COLOURS.ink, EMAIL_COLOURS.body, EMAIL_COLOURS.muted, EMAIL_COLOURS.accentInk, EMAIL_COLOURS.brand]) {
+      expect(measured.has(colour), `${colour} is used but never measured`).toBe(true)
     }
   })
 
   each("the button really is brand-600 with a white label", (entry) => {
-    if (!entry.html.includes("border-radius:6px")) {
+    if (!entry.html.includes("v:roundrect")) {
       return
     }
 
-    // The button cell carries the background and the anchor carries the label
-    // colour. Both are checked because a client that keeps one and drops the
-    // other is exactly the case the fallback link exists for.
-    expect(backgroundColour(entry.html)).toBe(EMAIL_COLOURS.brand.toUpperCase())
+    expect(buttonBackground(entry.html)).toBe(EMAIL_COLOURS.brand.toUpperCase())
     expect(entry.html).toContain(`color:${EMAIL_COLOURS.onBrand.toUpperCase()}`)
-    expect(entry.html).toMatch(/min-height:44px/)
+    expect(contrastRatio(EMAIL_COLOURS.onBrand, EMAIL_COLOURS.brand)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe("email templates: the copy gate", () => {
+  each("reads like a person: no shouting, no filler, no em dash", (entry) => {
+    const issues = checkCopy({
+      subject: entry.subject,
+      preheader: entry.preheader,
+      visibleText: visibleTextFromHtml(entry.html),
+      plainText: entry.text,
+    })
+
+    expect(issues, `${entry.name}: ${JSON.stringify(issues, null, 2)}`).toHaveLength(0)
+  })
+
+  each("has a subject a phone shows in full", (entry) => {
+    expect(entry.subject.length).toBeLessThanOrEqual(60)
+    expect(entry.subject).not.toContain("\n")
+    expect(entry.subject).not.toContain("!")
   })
 })
 
@@ -290,7 +371,8 @@ describe("email templates: user-supplied text is escaped", () => {
     script: '<script>alert("x")</script>',
     quotes: `He said "buy" and 'sold' it`,
     ampersand: "R&D <b>bold</b> & more",
-    long: "A".repeat(500),
+    long: "A".repeat(300),
+    unbroken: "B".repeat(300),
   }
 
   function receiptWith(productTitle: string): { html: string; text: string; subject: string } {
@@ -305,7 +387,6 @@ describe("email templates: user-supplied text is escaped", () => {
 
     expect(html).not.toContain("<script")
     expect(html).toContain("&lt;script&gt;")
-    // The words survive: it is escaped, not removed.
     expect(text).toContain("script")
   })
 
@@ -322,28 +403,33 @@ describe("email templates: user-supplied text is escaped", () => {
     expect(withAmpersand.html).not.toContain("<b>bold</b>")
   })
 
-  it("keeps a 500 character title inside the message and cuts it in the subject", () => {
+  it("keeps a 300 character title inside the message, and cuts it in the subject", () => {
     const { html, subject } = receiptWith(HOSTILE.long)
 
-    // The body may carry the whole title; the message is still small.
-    expect(Buffer.byteLength(html, "utf8")).toBeLessThan(100 * 1024)
+    expect(Buffer.byteLength(html, "utf8")).toBeLessThan(94 * 1024)
     expect(html).toContain("A".repeat(100))
+    expect(html).toContain("word-break")
+    expect(subject.length).toBeLessThanOrEqual(60)
+    expect(subject.endsWith("…")).toBe(true)
+    // The title itself is capped at 80 before the whole line is capped at 60, so
+    // a long title is cut twice: once as a title, once as a subject.
+    expect(subject.replace("Your download is ready: ", "").length).toBeLessThanOrEqual(SUBJECT_TITLE_MAX)
+  })
 
-    // The title portion of a subject is at most 80 characters, ellipsis included.
-    const title = subject.replace("Your download link: ", "")
+  it("wraps a 300 character string with no spaces instead of overflowing", () => {
+    const { html, subject } = receiptWith(HOSTILE.unbroken)
 
-    expect(title.length).toBeLessThanOrEqual(80)
-    expect(title.endsWith("…")).toBe(true)
+    expect(html).toContain("B".repeat(100))
+    expect(html).toMatch(/word-break:break-(word|all)/)
+    expect(subject.length).toBeLessThanOrEqual(60)
   })
 
   it("flattens a newline in a title so the subject stays one line", () => {
-    const { subject } = receiptWith("Two\nlines\r\nhere")
-
-    expect(subject).toBe("Your download link: Two lines here")
+    expect(receiptWith("Two\nlines\r\nhere").subject).toBe("Your download is ready: Two lines here")
   })
 
   it("leaves a short title alone", () => {
-    expect(receiptWith("Small book").subject).toBe("Your download link: Small book")
+    expect(receiptWith("Small book").subject).toBe("Your download is ready: Small book")
   })
 })
 

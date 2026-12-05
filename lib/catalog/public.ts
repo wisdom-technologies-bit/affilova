@@ -101,12 +101,32 @@ export function fileTypeLabel(contentType: string): string {
  * Returns null for a public id that could carry its own transformation or query,
  * so nothing a vendor typed can turn into a URL this page did not build.
  */
-export function cloudinaryImageUrl(publicId: string, cloudName: string, width: number): string | null {
+export function cloudinaryImageUrl(
+  publicId: string,
+  cloudName: string,
+  width: number,
+  /**
+   * The two things email needs and a page does not.
+   *
+   * `f_auto` serves WebP to a browser that accepts it, and Outlook does not
+   * render WebP: a receipt with a WebP cover shows an empty box. An email asks
+   * for JPEG, and asks for a square so the 120px box cannot letterbox. Both
+   * omitted means the page URL, byte for byte what this function always built.
+   */
+  options?: { format?: "auto" | "jpg"; height?: number },
+): string | null {
   if (publicId === "" || cloudName === "" || !PUBLIC_ID.test(publicId)) {
     return null
   }
 
-  return `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,f_auto,q_auto,w_${width}/${publicId}`
+  if (options === undefined) {
+    return `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,f_auto,q_auto,w_${width}/${publicId}`
+  }
+
+  const height = options.height === undefined ? "" : `,h_${options.height}`
+  const format = options.format ?? "auto"
+
+  return `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,w_${width}${height},f_${format},q_auto/${publicId}`
 }
 
 /** "Refund requests accepted within 24 hours of purchase". */

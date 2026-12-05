@@ -1,6 +1,7 @@
 import type { ReactElement } from "react"
 
-import { EmailLayout, Paragraph, PrimaryButton } from "@/emails/components"
+import { EmailLayout, Note, Paragraph, PrimaryButton, SecondaryText, Spacer } from "@/emails/components"
+import { preheaderLine } from "@/emails/subject"
 import type { BrandingUrls } from "@/emails/types"
 
 // The four Supabase Auth emails.
@@ -20,9 +21,13 @@ import type { BrandingUrls } from "@/emails/types"
 // itself, and Supabase's own confirmation URL would bypass /auth/confirm. That is
 // the same decision docs/auth-setup.md records.
 //
-// Everything else is the shared layout: the same logo, the same footer, the same
-// inline styles. An auth email that looked different from a receipt would be the
-// one a person hesitates over.
+// The file has to be self-contained: every style inline, every image absolute and
+// built from {{ .SiteURL }}, no stylesheet to fetch, because the dashboard holds
+// the whole document and nothing else comes with it.
+//
+// The four messages are shorter than a receipt on purpose. A sign-in link is read
+// in a hurry on a phone, so each one is: what this is, the button, and the one
+// sentence for "I did not ask for this".
 
 /** The values Supabase substitutes. Never real addresses or tokens. */
 export interface AuthTemplateVariables {
@@ -75,20 +80,25 @@ export function ConfirmSignup(props: AuthEmailProps) {
   return (
     <EmailLayout
       branding={props.branding}
+      category="Account"
+      kicker="Account"
       heading="Confirm your email address"
-      previewText="Confirm your email address to finish creating your Affilova account"
+      previewText={preheaderLine("One click and your Affilova account is ready.")}
       reason="You are receiving this because this address was used to sign up to Affilova."
+      tone="paper"
     >
-      <Paragraph>
-        Thanks for signing up to Affilova. Confirm <strong>{props.email}</strong> to finish creating
-        your account.
-      </Paragraph>
+      <Note>
+        Confirm {props.email} and the account is ready. The link works once and expires on its own.
+      </Note>
 
+      <Spacer height={20} />
       <PrimaryButton href={url} label="Confirm my email" />
 
-      <Paragraph>
+      <Spacer height={18} />
+      <Paragraph tone="muted">
         If you did not sign up, you can ignore this email and the address will not be used.
       </Paragraph>
+      <SecondaryText>Affilova never asks for your password by email.</SecondaryText>
     </EmailLayout>
   )
 }
@@ -101,15 +111,24 @@ export function MagicLink(props: AuthEmailProps) {
   return (
     <EmailLayout
       branding={props.branding}
+      category="Account"
+      kicker="Account"
       heading="Your sign-in link"
-      previewText="Your one-time sign-in link for Affilova"
+      previewText={preheaderLine("Sign in to Affilova. The link works once.")}
       reason="You are receiving this because a sign-in link was requested for this address."
+      tone="paper"
     >
-      <Paragraph>Use this link to sign in to Affilova. The link can only be used once.</Paragraph>
+      <Note>
+        The link signs you in once. If it has expired, ask for another from the sign-in page: nothing
+        is lost.
+      </Note>
 
+      <Spacer height={20} />
       <PrimaryButton href={url} label="Sign in to Affilova" />
 
-      <Paragraph>If you did not request this, you can ignore this email.</Paragraph>
+      <Spacer height={18} />
+      <Paragraph tone="muted">If you did not request this, you can ignore this email.</Paragraph>
+      <SecondaryText>Affilova never asks for your password by email.</SecondaryText>
     </EmailLayout>
   )
 }
@@ -127,20 +146,26 @@ export function ResetPassword(props: AuthEmailProps) {
   return (
     <EmailLayout
       branding={props.branding}
-      heading="Reset your password"
-      previewText="Choose a new password for your Affilova account"
+      category="Security"
+      kicker="Security"
+      heading="Choose a new password"
+      previewText={preheaderLine("A password reset was requested for your Affilova account.")}
       reason="You are receiving this because a password reset was requested for this address."
+      tone="paper"
     >
-      <Paragraph>
-        We received a request to reset the password for your Affilova account. Choose a new password
-        with the button below.
-      </Paragraph>
+      <Note placement="underline">
+        The button opens Affilova and asks for a new password. Your current password keeps working
+        until you set the new one.
+      </Note>
 
+      <Spacer height={20} />
       <PrimaryButton href={url} label="Choose a new password" />
 
-      <Paragraph>
+      <Spacer height={18} />
+      <Paragraph tone="muted">
         If you did not request this, you can ignore this email. Your password has not changed.
       </Paragraph>
+      <SecondaryText>Affilova never asks for your password by email.</SecondaryText>
     </EmailLayout>
   )
 }
@@ -157,18 +182,24 @@ export function ChangeEmail(props: AuthEmailProps) {
   return (
     <EmailLayout
       branding={props.branding}
+      category="Security"
+      kicker="Security"
       heading="Confirm your new email address"
-      previewText="Confirm the new address on your Affilova account"
+      previewText={preheaderLine("One click and Affilova starts using the new address.")}
       reason="You are receiving this because the email address on your Affilova account is being changed."
+      tone="paper"
     >
-      <Paragraph>
-        We received a request to change the email address on your Affilova account to{" "}
-        <strong>{props.newEmail}</strong>.
-      </Paragraph>
+      <Note>
+        The account moves to {props.newEmail} once you confirm. Until then, this address stays the
+        one we use.
+      </Note>
 
+      <Spacer height={20} />
       <PrimaryButton href={url} label="Confirm new email address" />
 
-      <Paragraph>If you did not request this, you can ignore this email.</Paragraph>
+      <Spacer height={18} />
+      <Paragraph tone="muted">If you did not request this, you can ignore this email.</Paragraph>
+      <SecondaryText>Affilova never asks for your password by email.</SecondaryText>
     </EmailLayout>
   )
 }

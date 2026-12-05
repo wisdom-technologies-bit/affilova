@@ -63,6 +63,12 @@ export interface R2Storage {
   }) => Promise<void>
   abortMultipartUpload: (input: { key: string; uploadId: string }) => Promise<void>
   headObject: (key: string) => Promise<{ sizeBytes: number } | null>
+  /**
+   * The first `bytes` bytes of an object, for reading a file's own signature.
+   * Null when the object is not there. A range request, so a 10 MB file costs a
+   * few kilobytes to identify.
+   */
+  readObjectHead: (key: string, bytes: number) => Promise<Uint8Array | null>
   deleteObject: (key: string) => Promise<void>
   /** Copy one object to another key in the same bucket. */
   copyObject: (input: { fromKey: string; toKey: string }) => Promise<void>
@@ -174,6 +180,34 @@ export function createR2Storage(deps: R2StorageDependencies): R2Storage {
         )
 
         return { sizeBytes: result.ContentLength ?? 0 }
+      } catch (error) {
+        if (isNotFound(error)) {
+          return null
+        }
+
+        throw error
+      }
+    },
+
+    readObjectHead: async (key, bytes) => {
+      try {
+        const result = await client.send(
+          new GetObjectCommand({
+            Bucket: bucket,
+            Key: key,
+            Range: `bytes=0-${Math.max(0, Math.trunc(bytes) - 1)}`,
+          }),
+        )
+
+        const body = result.Body
+
+        if (body === undefined) {
+          return new Uint8Array()
+        }
+
+        const bytesRead = await body.transformToByteArray()
+
+        return bytesRead instanceof Uint8Array ? bytesRead : new Uint8Array(bytesRead)
       } catch (error) {
         if (isNotFound(error)) {
           return null

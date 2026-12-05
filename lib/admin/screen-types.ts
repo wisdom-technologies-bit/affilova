@@ -977,9 +977,16 @@ export type DisputeEvidenceItem = {
   id: string
   kind: string
   body: string | null
+  /** The name the person's file had on their machine. A note has none. */
+  originalName: string | null
   contentType: string | null
   sizeBytes: bigint | null
   scanStatus: string
+  /** The scanner's own words about a verdict, when it gave any. */
+  scanDetail: string | null
+  /** When the scan was last asked for: the screen's clock for a stalled scan. */
+  scanRequestedAt: string | null
+  scannedAt: string | null
   createdBy: string | null
   createdAt: string | null
 }
@@ -1066,9 +1073,13 @@ export function parseEvidenceItem(v: Record<string, unknown>): DisputeEvidenceIt
     id,
     kind: toText(v.kind),
     body: toTextOrNull(v.body),
+    originalName: toTextOrNull(v.original_name),
     contentType: toTextOrNull(v.content_type),
     sizeBytes: v.size_bytes === null || v.size_bytes === undefined ? null : toBigInt(v.size_bytes),
     scanStatus: toText(v.scan_status) === "" ? "not_scanned" : toText(v.scan_status),
+    scanDetail: toTextOrNull(v.scan_detail),
+    scanRequestedAt: toTextOrNull(v.scan_requested_at),
+    scannedAt: toTextOrNull(v.scanned_at),
     createdBy: toTextOrNull(v.created_by),
     createdAt: toTextOrNull(v.created_at),
   }

@@ -4,10 +4,22 @@ import { z } from "zod"
 
 import { catalogErrorMessage, GENERIC_ERROR } from "@/lib/catalog/errors"
 import { buildEvidenceSubmission } from "@/lib/disputes/evidence-summary"
+import {
+  buildEvidenceStorageKey,
+  EVIDENCE_MAX_FILE_BYTES,
+  evidenceRejectionMessage,
+  formatFileSize,
+  validateEvidenceFile,
+} from "@/lib/disputes/evidence-files"
+import { evidenceScanView } from "@/lib/disputes/evidence-scan"
+import { enqueueJob } from "@/lib/jobs/queue"
 import { logger } from "@/lib/logger"
 import { decodeCursor } from "@/lib/pagination/cursor"
 import { getFinanceClient } from "@/lib/paystack/finance"
 import { PaystackError } from "@/lib/paystack/client"
+import { contentMatchesDeclaredType, SNIFF_BYTES } from "@/lib/scanning/content-type"
+import { getR2Storage } from "@/lib/storage/r2"
+import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 
 import * as db from "./db"
 import { FinanceRpcError } from "./db"
@@ -161,10 +173,9 @@ const addSchema = z.object({
 /**
  * Add a note, or save the generated summary as an item.
  *
- * Files are not accepted here: the private-bucket upload and the scanner are
- * wired to product files, and reusing them for dispute evidence is a change to
- * the scanning contract that this pass does not make. docs/disputes.md says so
- * plainly.
+ * A file is not added here: it is reserved by startEvidenceUploadAction, its
+ * bytes are put straight into the private bucket, and it becomes an item when
+ * confirmEvidenceUploadAction has read them.
  */
 export async function addDisputeEvidenceAction(input: {
   disputeId: string
@@ -201,6 +212,446 @@ export async function addDisputeEvidenceAction(input: {
   }
 }
 
+/** The signed-upload lifetime, the same 900 seconds a product upload uses. */
+const EVIDENCE_UPLOAD_TTL_SECONDS = 900
+
+/** The signed-download lifetime. Short on purpose: a link is not a record. */
+const EVIDENCE_DOWNLOAD_TTL_SECONDS = 60
+
+const startUploadSchema = z.object({
+  disputeId: uuid,
+  filename: z.string().trim().min(1, "Choose a file first.").max(200, "That file name is too long."),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive("That file is empty.")
+    .max(EVIDENCE_MAX_FILE_BYTES, evidenceRejectionMessage("too_large")),
+})
+
+export type StartEvidenceUploadResult = {
+  evidenceId: string
+  uploadUrl: string
+  expiresInSeconds: number
+  contentType: string
+}
+
+/**
+ * Step one of an upload: check the file, reserve the item, hand back a signed
+ * URL for the private bucket.
+ *
+ * The reservation is what enforces the caps, under a row lock on the dispute, so
+ * the tenth item and the 25th megabyte are refused before a byte is uploaded.
+ * The URL is presigned with the same helper, the same expiry and the same
+ * content type as a product upload; only the key prefix is different.
+ */
+export async function startEvidenceUploadAction(input: {
+  disputeId: string
+  filename: string
+  sizeBytes: number
+}): Promise<Result<StartEvidenceUploadResult>> {
+  const g = await guard("disputes:manage")
+
+  if (!g.ok) return g
+
+  const parsed = startUploadSchema.safeParse(input ?? {})
+
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]
+
+    return { ok: false, error: first === undefined ? catalogErrorMessage("invalid_input") : first.message }
+  }
+
+  if (!(await withinLimit("dispute_evidence_upload", g.actor))) {
+    return { ok: false, error: RATE_LIMITED }
+  }
+
+  try {
+    const detail = await db.adminDisputeDetail(g.actor, parsed.data.disputeId)
+
+    if (detail === null) {
+      return { ok: false, error: catalogErrorMessage("not_found") }
+    }
+
+    // The screen already refused anything over a cap; this is the same check
+    // with the same words, for a caller that skipped the screen.
+    const bytesSoFar = detail.evidence.reduce(
+      (total, item) => (item.kind === "file" ? total + Number(item.sizeBytes ?? 0) : total),
+      0,
+    )
+
+    const check = validateEvidenceFile({
+      filename: parsed.data.filename,
+      sizeBytes: parsed.data.sizeBytes,
+      itemsSoFar: detail.evidence.length,
+      bytesSoFar,
+    })
+
+    if (!check.ok) {
+      return { ok: false, error: check.message }
+    }
+
+    // The id is minted here so the key and the row can name each other before
+    // either exists: the row carries the key, and the key carries the id.
+    const evidenceId = crypto.randomUUID()
+    const storageKey = buildEvidenceStorageKey(parsed.data.disputeId, evidenceId, check.sanitizedName)
+
+    const reserved = await db.addDisputeEvidence({
+      actor: g.actor,
+      disputeId: parsed.data.disputeId,
+      kind: "file",
+      body: null,
+      evidenceId,
+      storageKey,
+      contentType: check.contentType,
+      sizeBytes: BigInt(parsed.data.sizeBytes),
+      originalName: check.sanitizedName,
+    })
+
+    const uploadUrl = await getR2Storage().presignPutUrl({
+      key: storageKey,
+      contentType: check.contentType,
+      sizeBytes: parsed.data.sizeBytes,
+      expiresInSeconds: EVIDENCE_UPLOAD_TTL_SECONDS,
+    })
+
+    return {
+      ok: true,
+      data: {
+        evidenceId: reserved.id,
+        uploadUrl,
+        expiresInSeconds: EVIDENCE_UPLOAD_TTL_SECONDS,
+        contentType: check.contentType,
+      },
+    }
+  } catch (error) {
+    return { ok: false, error: safeError("dispute_evidence_upload", error) }
+  }
+}
+
+/**
+ * Step two: the bytes are in the bucket. Read their real size and their first
+ * kilobytes, and only then let the item exist.
+ *
+ * A file whose bytes are not the type its name claimed is deleted from the
+ * bucket and its reservation is purged. The extension and the browser's own
+ * `File.type` are never trusted on their own.
+ */
+export async function confirmEvidenceUploadAction(input: {
+  evidenceId: string
+}): Promise<Result<{ evidenceId: string; scanStatus: string }>> {
+  const g = await guard("disputes:manage")
+
+  if (!g.ok) return g
+
+  const parsed = z.object({ evidenceId: uuid }).safeParse(input ?? {})
+
+  if (!parsed.success) {
+    return { ok: false, error: catalogErrorMessage("invalid_input") }
+  }
+
+  if (!(await withinLimit("dispute_evidence_upload_confirm", g.actor))) {
+    return { ok: false, error: RATE_LIMITED }
+  }
+
+  try {
+    const target = await db.disputeEvidenceUploadTarget(g.actor, parsed.data.evidenceId)
+
+    if (target === null) {
+      return { ok: false, error: catalogErrorMessage("not_found") }
+    }
+
+    if (target.status === "uploaded") {
+      return { ok: true, data: { evidenceId: target.id, scanStatus: target.scanStatus } }
+    }
+
+    const storage = getR2Storage()
+
+    let head: { sizeBytes: number } | null
+
+    try {
+      head = await storage.headObject(target.storageKey)
+    } catch (error) {
+      logger.error("dispute_evidence_head_failed", { reason: error })
+
+      return { ok: false, error: GENERIC_ERROR }
+    }
+
+    if (head === null) {
+      await abandonEvidenceUpload(g.actor, target.id, target.storageKey, null)
+
+      return { ok: false, error: "The upload did not arrive. Try attaching the file again." }
+    }
+
+    if (head.sizeBytes !== Number(target.sizeBytes ?? 0)) {
+      await abandonEvidenceUpload(g.actor, target.id, target.storageKey, head.sizeBytes)
+
+      return { ok: false, error: evidenceRejectionMessage("too_large") }
+    }
+
+    let bytes: Uint8Array | null
+
+    try {
+      bytes = await storage.readObjectHead(target.storageKey, SNIFF_BYTES)
+    } catch (error) {
+      logger.error("dispute_evidence_sniff_failed", { reason: error })
+
+      return { ok: false, error: GENERIC_ERROR }
+    }
+
+    if (bytes === null || !contentMatchesDeclaredType(bytes, target.contentType ?? "")) {
+      await abandonEvidenceUpload(g.actor, target.id, target.storageKey, head.sizeBytes)
+
+      return {
+        ok: false,
+        error: "That file's contents do not match its type. Upload the original file, or save it again as PDF, PNG, JPG, WEBP or TXT.",
+      }
+    }
+
+    const confirmed = await db.confirmDisputeEvidenceUpload(g.actor, target.id, head.sizeBytes)
+
+    // The scan is asked for after the database has accepted the bytes, never
+    // before. A queue that is down delays the scan; it does not lose the file.
+    try {
+      await enqueueJob({
+        type: "scan_file",
+        payload: { fileId: target.id },
+        dedupeKey: `scan_file:dispute_evidence:${target.id}:0`,
+      })
+    } catch {
+      logger.error("dispute_evidence_scan_enqueue_failed", { evidenceId: target.id })
+    }
+
+    return { ok: true, data: { evidenceId: target.id, scanStatus: confirmed.scanStatus } }
+  } catch (error) {
+    return { ok: false, error: safeError("dispute_evidence_upload_confirm", error) }
+  }
+}
+
+/** Delete the object and the reservation it belonged to, in that order. */
+async function abandonEvidenceUpload(
+  actor: string,
+  evidenceId: string,
+  storageKey: string,
+  actualSize: number | null,
+): Promise<void> {
+  try {
+    await getR2Storage().deleteObject(storageKey)
+  } catch (error) {
+    logger.error("dispute_evidence_upload_cleanup_failed", { reason: error })
+  }
+
+  try {
+    await db.purgeDisputeEvidenceUpload(actor, evidenceId)
+  } catch (error) {
+    logger.error("dispute_evidence_purge_failed", { reason: error })
+  }
+
+  logger.warn("dispute_evidence_upload_abandoned", { evidenceId, actualSize })
+}
+
+/** A person cancels an upload that is in flight, or that failed half way. */
+export async function abortEvidenceUploadAction(input: {
+  evidenceId: string
+}): Promise<Result<{ ok: true }>> {
+  const g = await guard("disputes:manage")
+
+  if (!g.ok) return g
+
+  const parsed = z.object({ evidenceId: uuid }).safeParse(input ?? {})
+
+  if (!parsed.success) {
+    return { ok: false, error: catalogErrorMessage("invalid_input") }
+  }
+
+  try {
+    const target = await db.disputeEvidenceUploadTarget(g.actor, parsed.data.evidenceId)
+
+    if (target !== null && target.status === "pending") {
+      await abandonEvidenceUpload(g.actor, target.id, target.storageKey, null)
+    }
+
+    return { ok: true, data: { ok: true } }
+  } catch (error) {
+    return { ok: false, error: safeError("dispute_evidence_upload_abort", error) }
+  }
+}
+
+/** Ask the scanner again, for a scan that failed or never came back. */
+export async function retryEvidenceScanAction(input: {
+  evidenceId: string
+}): Promise<Result<{ scanStatus: string }>> {
+  const g = await guard("disputes:manage")
+
+  if (!g.ok) return g
+
+  const parsed = z.object({ evidenceId: uuid }).safeParse(input ?? {})
+
+  if (!parsed.success) {
+    return { ok: false, error: catalogErrorMessage("invalid_input") }
+  }
+
+  if (!(await withinLimit("dispute_evidence_scan_retry", g.actor))) {
+    return { ok: false, error: RATE_LIMITED }
+  }
+
+  try {
+    const retried = await db.retryDisputeEvidenceScan(g.actor, parsed.data.evidenceId)
+
+    try {
+      await enqueueJob({
+        type: "scan_file",
+        payload: { fileId: parsed.data.evidenceId },
+        dedupeKey: `scan_file:dispute_evidence:${parsed.data.evidenceId}:retry:${Date.now()}`,
+      })
+    } catch {
+      logger.error("dispute_evidence_scan_retry_enqueue_failed", { evidenceId: parsed.data.evidenceId })
+    }
+
+    return { ok: true, data: { scanStatus: retried.status } }
+  } catch (error) {
+    return { ok: false, error: safeError("dispute_evidence_scan_retry", error) }
+  }
+}
+
+/**
+ * A short-lived signed link to one clean file, and the audit row that records
+ * the download.
+ *
+ * The role is checked twice: by the guard, and again inside the SQL function
+ * that refuses anything that is not a clean, uploaded file. The key never
+ * leaves the server; only the 60-second URL does.
+ */
+export async function downloadEvidenceAction(input: {
+  evidenceId: string
+}): Promise<Result<{ url: string; filename: string; expiresInSeconds: number }>> {
+  const g = await guard("disputes:manage")
+
+  if (!g.ok) return g
+
+  const parsed = z.object({ evidenceId: uuid }).safeParse(input ?? {})
+
+  if (!parsed.success) {
+    return { ok: false, error: catalogErrorMessage("invalid_input") }
+  }
+
+  if (!(await withinLimit("dispute_evidence_download", g.actor))) {
+    return { ok: false, error: RATE_LIMITED }
+  }
+
+  try {
+    const target = await db.disputeEvidenceDownloadTarget(g.actor, parsed.data.evidenceId)
+
+    if (target === null) {
+      return { ok: false, error: catalogErrorMessage("not_found") }
+    }
+
+    const filename = target.originalName === null || target.originalName === ""
+      ? "evidence"
+      : target.originalName
+
+    const url = await getR2Storage().presignGetUrl({
+      key: target.storageKey,
+      filename,
+      expiresInSeconds: EVIDENCE_DOWNLOAD_TTL_SECONDS,
+    })
+
+    // After the link exists, so the row records a download rather than an
+    // attempt. No address, no key, no URL in the row.
+    const { error } = await getSupabaseAdminClient()
+      .from("audit_log")
+      .insert({
+        actor_id: g.actor,
+        action: "dispute_evidence.downloaded",
+        entity_type: "dispute_evidence",
+        entity_id: parsed.data.evidenceId,
+        after: {
+          dispute_id: target.disputeId,
+          order_id: target.orderId,
+          size_bytes: target.sizeBytes === null ? null : Number(target.sizeBytes),
+          expires_in_seconds: EVIDENCE_DOWNLOAD_TTL_SECONDS,
+        },
+      })
+
+    if (error !== null) {
+      logger.error("dispute_evidence_download_audit_failed", { reason: error.code ?? "unknown" })
+    }
+
+    return { ok: true, data: { url, filename, expiresInSeconds: EVIDENCE_DOWNLOAD_TTL_SECONDS } }
+  } catch (error) {
+    return { ok: false, error: safeError("dispute_evidence_download", error) }
+  }
+}
+
+/**
+ * The list a person works from while attaching files by hand on the Paystack
+ * dashboard: names, sizes and scan states. No links, no buyer detail.
+ */
+export async function downloadEvidenceListAction(input: {
+  disputeId: string
+}): Promise<Result<{ filename: string; text: string }>> {
+  const g = await guard("disputes:manage")
+
+  if (!g.ok) return g
+
+  const parsed = z.object({ disputeId: uuid }).safeParse(input ?? {})
+
+  if (!parsed.success) {
+    return { ok: false, error: catalogErrorMessage("invalid_input") }
+  }
+
+  if (!(await withinLimit("dispute_evidence_download_list", g.actor))) {
+    return { ok: false, error: RATE_LIMITED }
+  }
+
+  try {
+    const detail = await db.adminDisputeDetail(g.actor, parsed.data.disputeId)
+
+    if (detail === null) {
+      return { ok: false, error: catalogErrorMessage("not_found") }
+    }
+
+    const now = new Date()
+    const lines: string[] = [
+      `Evidence for ${detail.orderNumber}`,
+      `Dispute opened ${detail.openedAt === null ? "unknown" : detail.openedAt}`,
+      "",
+    ]
+
+    const files = detail.evidence.filter((item) => item.kind === "file")
+
+    if (files.length === 0) {
+      lines.push("No files attached.")
+    } else {
+      for (const item of files) {
+        const view = evidenceScanView({
+          kind: item.kind,
+          scanStatus: item.scanStatus,
+          scanRequestedAt: item.scanRequestedAt,
+          scannedAt: item.scannedAt,
+          now,
+          locked: detail.evidenceStatus === "submitted",
+        })
+
+        lines.push(
+          `${item.originalName ?? "Unnamed file"} | ${formatFileSize(item.sizeBytes)} | ${view.label}`,
+        )
+      }
+    }
+
+    lines.push("", "Files are kept here for the team and attached by hand on the Paystack dashboard.")
+
+    return {
+      ok: true,
+      data: {
+        filename: `evidence-${detail.orderNumber}.txt`,
+        text: lines.join("\n"),
+      },
+    }
+  } catch (error) {
+    return { ok: false, error: safeError("dispute_evidence_download_list", error) }
+  }
+}
+
 export async function removeDisputeEvidenceAction(input: {
   evidenceId: string
 }): Promise<Result<{ items: number }>> {
@@ -219,7 +670,20 @@ export async function removeDisputeEvidenceAction(input: {
   }
 
   try {
+    // The row goes first and its audit row is written by the SQL. The object is
+    // deleted afterwards through the same storage path the cleanup sweep and the
+    // quarantine job use. A delete that fails leaves an orphaned object under a
+    // dispute prefix, which is the safe order: a row pointing at nothing would
+    // be worse.
     const removed = await db.removeDisputeEvidence(g.actor, parsed.data.evidenceId)
+
+    if (removed.storageKey !== null && removed.storageKey !== "") {
+      try {
+        await getR2Storage().deleteObject(removed.storageKey)
+      } catch (error) {
+        logger.error("dispute_evidence_object_delete_failed", { reason: error })
+      }
+    }
 
     return { ok: true, data: { items: removed.items } }
   } catch (error) {

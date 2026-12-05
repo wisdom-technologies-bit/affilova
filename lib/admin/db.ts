@@ -42,6 +42,7 @@ import {
   type VatPeriod,
   type VatPeriodDetail,
   type VatReminderTarget,
+  toBigInt,
 } from "./screen-types"
 
 // Typed wrappers around the admin finance SQL functions.
@@ -261,7 +262,11 @@ export async function addDisputeEvidence(input: {
   contentType?: string | null
   sizeBytes?: bigint | null
   contentHash?: string | null
-}): Promise<{ id: string; scanStatus: string; items: number }> {
+  /** The name the person's file had. Required for a file, refused without one. */
+  originalName?: string | null
+  /** The id the storage key was built from. Omitted, the table mints one. */
+  evidenceId?: string | null
+}): Promise<{ id: string; scanStatus: string; status: string; items: number }> {
   const data = await call("add_dispute_evidence", {
     p_actor: input.actor,
     p_dispute: input.disputeId,
@@ -271,6 +276,8 @@ export async function addDisputeEvidence(input: {
     p_content_type: input.contentType ?? null,
     p_size_bytes: input.sizeBytes === undefined || input.sizeBytes === null ? null : input.sizeBytes.toString(),
     p_content_hash: input.contentHash ?? null,
+    p_original_name: input.originalName ?? null,
+    p_id: input.evidenceId ?? null,
   })
 
   const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
@@ -278,7 +285,138 @@ export async function addDisputeEvidence(input: {
   return {
     id: typeof row.id === "string" ? row.id : "",
     scanStatus: typeof row.scan_status === "string" ? row.scan_status : "clean",
+    status: typeof row.status === "string" ? row.status : "uploaded",
     items: typeof row.items === "number" ? row.items : 0,
+  }
+}
+
+/** The bytes are in the bucket and have been read: the reservation becomes an item. */
+export async function confirmDisputeEvidenceUpload(
+  actor: string,
+  evidenceId: string,
+  actualSize: number,
+): Promise<{ status: string; scanStatus: string; changed: boolean }> {
+  const data = await call("confirm_dispute_evidence_upload", {
+    p_actor: actor,
+    p_evidence: evidenceId,
+    p_actual_size: Math.trunc(actualSize),
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return {
+    status: typeof row.status === "string" ? row.status : "uploaded",
+    scanStatus: typeof row.scan_status === "string" ? row.scan_status : "not_scanned",
+    changed: row.changed === true,
+  }
+}
+
+/** Drop a reservation whose bytes never arrived; returns the key to delete. */
+export async function purgeDisputeEvidenceUpload(
+  actor: string,
+  evidenceId: string,
+): Promise<{ storageKey: string | null; items: number }> {
+  const data = await call("purge_dispute_evidence_upload", {
+    p_actor: actor,
+    p_evidence: evidenceId,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return {
+    storageKey: typeof row.storage_key === "string" ? row.storage_key : null,
+    items: typeof row.items === "number" ? row.items : 0,
+  }
+}
+
+/** A person asks for a scan that never came back. */
+export async function retryDisputeEvidenceScan(
+  actor: string,
+  evidenceId: string,
+): Promise<{ status: string }> {
+  const data = await call("retry_dispute_evidence_scan", {
+    p_actor: actor,
+    p_evidence: evidenceId,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return { status: typeof row.status === "string" ? row.status : "not_scanned" }
+}
+
+export type EvidenceUploadTarget = {
+  id: string
+  status: string
+  scanStatus: string
+  storageKey: string
+  contentType: string | null
+  sizeBytes: bigint | null
+}
+
+/** The reservation a confirmation reads: its key, its type and its size. */
+export async function disputeEvidenceUploadTarget(
+  actor: string,
+  evidenceId: string,
+): Promise<EvidenceUploadTarget | null> {
+  const data = await call("dispute_evidence_upload_target", {
+    p_actor: actor,
+    p_evidence: evidenceId,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+  const id = typeof row.id === "string" ? row.id : ""
+  const storageKey = typeof row.storage_key === "string" ? row.storage_key : ""
+
+  if (id === "" || storageKey === "") {
+    return null
+  }
+
+  return {
+    id,
+    status: typeof row.status === "string" ? row.status : "pending",
+    scanStatus: typeof row.scan_status === "string" ? row.scan_status : "not_scanned",
+    storageKey,
+    contentType: typeof row.content_type === "string" ? row.content_type : null,
+    sizeBytes: row.size_bytes === null || row.size_bytes === undefined ? null : toBigInt(row.size_bytes),
+  }
+}
+
+export type EvidenceDownloadTarget = {
+  storageKey: string
+  originalName: string | null
+  contentType: string | null
+  sizeBytes: bigint | null
+  disputeId: string
+  orderId: string
+}
+
+/**
+ * The one read a signed download is built from. The role and the clean gate are
+ * checked in SQL, so an action that forgot to check them still gets nothing.
+ */
+export async function disputeEvidenceDownloadTarget(
+  actor: string,
+  evidenceId: string,
+): Promise<EvidenceDownloadTarget | null> {
+  const data = await call("dispute_evidence_download", {
+    p_actor: actor,
+    p_evidence: evidenceId,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+  const storageKey = typeof row.storage_key === "string" ? row.storage_key : ""
+
+  if (storageKey === "") {
+    return null
+  }
+
+  return {
+    storageKey,
+    originalName: typeof row.original_name === "string" ? row.original_name : null,
+    contentType: typeof row.content_type === "string" ? row.content_type : null,
+    sizeBytes: row.size_bytes === null || row.size_bytes === undefined ? null : toBigInt(row.size_bytes),
+    disputeId: typeof row.dispute_id === "string" ? row.dispute_id : "",
+    orderId: typeof row.order_id === "string" ? row.order_id : "",
   }
 }
 

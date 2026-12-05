@@ -30,7 +30,14 @@ const SCANNABLE_STATUSES: readonly string[] = ["not_scanned", "queued", "error",
 
 export interface ScanFileInfo {
   id: string
-  productId: string
+  /**
+   * Which table the object lives in: 'product_file' or 'dispute_evidence'.
+   * The database resolves it from the id; nothing here has to know why a file
+   * is being scanned, only where it is.
+   */
+  objectKind: string
+  /** The product a product file belongs to. Null for dispute evidence. */
+  productId: string | null
   storageKey: string
   sizeBytes: number
   extension: string
@@ -155,6 +162,8 @@ export async function runScanFile(
 
 export interface DueFile {
   fileId: string
+  /** 'product_file' or 'dispute_evidence', as the database resolved it. */
+  objectKind: string
   /** The file's attempt count, used in the de-duplication key. */
   attempts: number
 }
@@ -188,7 +197,13 @@ export async function runScanSweep(
       await deps.enqueue({
         type: "scan_file",
         payload: { fileId: file.fileId },
-        dedupeKey: `scan_file:${file.fileId}:${file.attempts}`,
+        // A product file keeps the key it has always had, so a job already
+        // queued when this version deploys is not queued a second time. An
+        // evidence file names its kind, because its id comes from another table.
+        dedupeKey:
+          file.objectKind === "product_file"
+            ? `scan_file:${file.fileId}:${file.attempts}`
+            : `scan_file:${file.objectKind}:${file.fileId}:${file.attempts}`,
       })
 
       enqueued += 1
@@ -253,18 +268,25 @@ function toScanFileInfo(row: unknown): ScanFileInfo | null {
   }
 
   const id = readString(record, "id")
-  const productId = readString(record, "product_id")
+  const objectKind = readString(record, "object_kind")
   const storageKey = readString(record, "storage_key")
   const status = readString(record, "status")
   const scanStatus = readString(record, "scan_status")
 
-  if (id === null || productId === null || storageKey === null || status === null || scanStatus === null) {
+  if (
+    id === null ||
+    objectKind === null ||
+    storageKey === null ||
+    status === null ||
+    scanStatus === null
+  ) {
     return null
   }
 
   return {
     id,
-    productId,
+    objectKind,
+    productId: readString(record, "product_id"),
     storageKey,
     sizeBytes: readNumber(record, "size_bytes") ?? 0,
     extension: readString(record, "extension") ?? "",
@@ -358,49 +380,33 @@ export async function runScanSweepJob(): Promise<void> {
         throw new ScanJobError("Could not list files due for a scan")
       }
 
-      const ids: string[] = []
+      // The function reports the kind and the attempt count with each id, so
+      // the sweep reads one table-independent answer instead of a second query
+      // against product_files that would miss evidence.
+      const files: DueFile[] = []
 
       for (const row of Array.isArray(data) ? data : []) {
-        const record = asRecord(row)
-        const id = record === null ? null : readString(record, "file_id")
-
-        if (id !== null && UUID.test(id)) {
-          ids.push(id)
-        }
-      }
-
-      if (ids.length === 0) {
-        return []
-      }
-
-      // The function returns ids only. The attempt count is read here because
-      // the queue's de-duplication key is built from it.
-      const attempts = await supabase
-        .from("product_files")
-        .select("id, scan_attempts")
-        .in("id", ids)
-
-      if (attempts.error) {
-        throw new ScanJobError("Could not read the scan attempt count")
-      }
-
-      const byId = new Map<string, number>()
-
-      for (const row of Array.isArray(attempts.data) ? attempts.data : []) {
         const record = asRecord(row)
 
         if (record === null) {
           continue
         }
 
-        const id = readString(record, "id")
+        const fileId = readString(record, "object_id")
+        const objectKind = readString(record, "object_kind")
 
-        if (id !== null) {
-          byId.set(id, readNumber(record, "scan_attempts") ?? 0)
+        if (fileId === null || objectKind === null || !UUID.test(fileId)) {
+          continue
         }
+
+        files.push({
+          fileId,
+          objectKind,
+          attempts: readNumber(record, "attempts") ?? 0,
+        })
       }
 
-      return ids.map((fileId) => ({ fileId, attempts: byId.get(fileId) ?? 0 }))
+      return files
     },
     enqueue: enqueueJob,
   })

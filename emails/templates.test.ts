@@ -18,6 +18,7 @@ import {
   EMAIL_MAX_WIDTH,
   EMAIL_TINTS,
 } from "@/lib/design/tokens"
+import { SUBJECT_TITLE_MAX } from "@/emails/types"
 import { checkCopy, preheaderFromHtml, visibleTextFromHtml } from "@/lib/email/copy-gate"
 
 // Every template, checked against the rules that make an email work in a client
@@ -410,6 +411,9 @@ describe("email templates: user-supplied text is escaped", () => {
     expect(html).toContain("word-break")
     expect(subject.length).toBeLessThanOrEqual(60)
     expect(subject.endsWith("…")).toBe(true)
+    // The title itself is capped at 80 before the whole line is capped at 60, so
+    // a long title is cut twice: once as a title, once as a subject.
+    expect(subject.replace("Your download is ready: ", "").length).toBeLessThanOrEqual(SUBJECT_TITLE_MAX)
   })
 
   it("wraps a 300 character string with no spaces instead of overflowing", () => {

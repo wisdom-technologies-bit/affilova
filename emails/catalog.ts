@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import type { ComponentType } from "react"
 
+import { preheaderFromHtml, visibleTextFromHtml } from "@/lib/email/copy-gate"
 import { renderEmail } from "@/emails/render"
 import { AffiliateCommission, affiliateCommissionSample, affiliateCommissionSubject } from "@/emails/templates/affiliate-commission"
 import { AUTH_EMAIL_FILES, authTemplateVariablesSample, authSampleBranding } from "@/emails/templates/auth"
@@ -29,6 +30,12 @@ import type { RenderedEmail } from "@/emails/types"
 // is called.
 
 export interface EmailTemplateEntry extends RenderedEmail {
+  /** The line a client shows beside the subject, read back out of the markup. */
+  preheader: string
+  /** The small word above the headline: "Receipt", "Payout", "Finance". */
+  kicker: string
+  /** The one h1, as words. */
+  headline: string
   /** The stable name used in the log line and the send path. */
   name: string
   /** The name a person reads. */
@@ -65,7 +72,30 @@ function entry<P extends object>(input: {
     sample: input.sample,
     html: rendered.html,
     text: rendered.text,
+    preheader: preheaderFromHtml(rendered.html),
+    kicker: kickerFromHtml(rendered.html),
+    headline: headlineFromHtml(rendered.html),
   }
+}
+
+/**
+ * The kicker, read out of the rendered markup.
+ *
+ * The alternative is a second copy of every kicker in this file, which is one more
+ * place for a template and its documentation to disagree. The class is the
+ * contract: emails/components/kicker.tsx puts `em-kicker` on the one element.
+ */
+function kickerFromHtml(html: string): string {
+  const match = /<p[^>]*class="[^"]*\bem-kicker\b[^"]*"[^>]*>([^<]*)</.exec(html)
+
+  return (match?.[1] ?? "").trim()
+}
+
+/** The one h1, as words. */
+function headlineFromHtml(html: string): string {
+  const match = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)
+
+  return visibleTextFromHtml(match?.[1] ?? "")
 }
 
 /** Every template, in the order the style guide lists them. */

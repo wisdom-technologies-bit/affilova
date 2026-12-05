@@ -629,46 +629,231 @@ export const TOKENS = {
 //     product's primary button uses.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Email
+// ---------------------------------------------------------------------------
+//
+// An email is read in a client we do not control, so its palette is written as
+// sRGB hex and nothing else: no oklch, no colour-mix(), no custom property. The
+// greens and the ink are the product's own. Two colours are new, because email
+// needs them: a warm paper for the page (a cold white page under a deep green
+// band reads as two emails stitched together) and an accent ink dark enough for
+// an 11px kicker on that paper.
+//
+// Every pair below is measured in lib/design/contrast.test.ts at 4.5:1, in light
+// mode and in dark mode. A template that needs a colour takes it from here; a hex
+// typed into a template is a test failure.
+
+/** The page behind the message: a warm off-white, never the product's grey. */
+export const EMAIL_PAPER = "#F6F2EA"
+/** The raised surface: a receipt, a code block, a card. */
+export const EMAIL_SURFACE = "#FFFFFF"
+/** The page's own inset, one step off the paper: a quiet block on paper. */
+export const EMAIL_INSET = "#FBF8F2"
+/** The full-width band at the top of every message. Brand 900. */
+export const EMAIL_BAND = "#083F25"
+/** One step lighter than the band: a rule inside it, a quiet band. */
+export const EMAIL_BAND_SOFT = "#0A5228"
+/** A line of small caps inside the band. 7.1:1 on the band. */
+export const EMAIL_ON_BAND_MUTED = "#B7CDBD"
+
+/** Headings and the first line of body text. Not pure black, by design. */
+export const EMAIL_INK = "#101410"
+/** Ordinary body text. 9.4:1 on paper. */
+export const EMAIL_BODY_INK = "#3A413A"
+/** The second line: a label, a helper sentence, the footer. 5.4:1 on paper. */
+export const EMAIL_MUTED_INK = "#5C665C"
+/** A hairline: the rule between rows, the edge of a card. */
+export const EMAIL_RULE_INK = "#E2DCD1"
+/** A kicker and a small link on paper. 7.4:1, which is why it is this dark. */
+export const EMAIL_ACCENT_INK = "#0B5B2C"
+
+/**
+ * The status tints, in pairs: a foreground measured on its own surface.
+ *
+ * A chip carries a word, and the colour is the second signal, never the first.
+ * Green for something finished, amber for something waiting, rose for a refusal,
+ * blue for an explanation.
+ */
+export const EMAIL_TINTS = {
+  green: { surface: "#E6F6EC", ink: "#0B5B2C" },
+  amber: { surface: "#FDF3DA", ink: "#6E4400" },
+  rose: { surface: "#FDECEA", ink: "#B42318" },
+  blue: { surface: "#E7EFFA", ink: "#17457C" },
+} as const
+
+/** One of the four tints a chip or a note can carry. */
+export type EmailTint = keyof typeof EMAIL_TINTS
+
 export const EMAIL_COLOURS = {
   /** The page behind the card. */
-  page: SURFACE_SUBTLE.hex,
-  /** The card itself. */
-  card: BACKGROUND.hex,
+  page: EMAIL_PAPER,
+  /** The message's own surface. */
+  card: EMAIL_SURFACE,
+  /** A quiet block on paper: the code box, a fact table. */
+  inset: EMAIL_INSET,
+  /** The dark band at the top. */
+  band: EMAIL_BAND,
+  /** The band's own quieter shade. */
+  bandSoft: EMAIL_BAND_SOFT,
+  /** Small caps inside the band. */
+  onBandMuted: EMAIL_ON_BAND_MUTED,
   /** Body text. */
-  ink: INK.hex,
+  ink: EMAIL_INK,
   /** The second line: a label, a helper sentence. */
-  muted: TEXT_MUTED.hex,
+  muted: EMAIL_MUTED_INK,
   /** The third line: a footnote, a fallback link. */
-  subtle: TEXT_SUBTLE.hex,
+  subtle: EMAIL_MUTED_INK,
+  /** Ordinary prose, one step softer than the heading. */
+  body: EMAIL_BODY_INK,
   /** The 1px rule around a box or between rows. */
-  border: BORDER.hex,
-  /** A quiet block: the info box, the code block, the order summary. */
-  surface: SURFACE_SUBTLE.hex,
+  border: EMAIL_RULE_INK,
+  /** A rule, named the way a template reads it. */
+  rule: EMAIL_RULE_INK,
+  /** A quiet block: the info box, the order summary. */
+  surface: EMAIL_INSET,
   /** A slightly stronger block, used behind the step-up code. */
-  surfaceMuted: SURFACE_MUTED.hex,
+  surfaceMuted: EMAIL_INSET,
   /** The primary button and the one link colour. */
   brand: BRAND_600.hex,
   /** The primary button's hover shade. Mail clients rarely honour it. */
   brandHover: BRAND_700.hex,
+  /** A kicker, and a small link on paper. */
+  accentInk: EMAIL_ACCENT_INK,
   /** The text on the primary button. */
   onBrand: BACKGROUND.hex,
   /** A refusal: a rejected withdrawal, a failed payout. */
-  danger: DANGER.hex,
+  danger: EMAIL_TINTS.rose.ink,
   /** The pale background behind danger text. */
-  dangerSurface: DANGER_SUBTLE.hex,
+  dangerSurface: EMAIL_TINTS.rose.surface,
   /** Something that needs a decision: a VAT return due. */
-  warning: WARNING.hex,
+  warning: EMAIL_TINTS.amber.ink,
   /** The pale background behind warning text. */
-  warningSurface: WARNING_SUBTLE.hex,
+  warningSurface: EMAIL_TINTS.amber.surface,
   /** A completed payout. */
-  success: SUCCESS.hex,
+  success: EMAIL_TINTS.green.ink,
   /** The pale background behind success text. */
-  successSurface: SUCCESS_SUBTLE.hex,
+  successSurface: EMAIL_TINTS.green.surface,
+  /** An explanation: a reversal, a fact that is neither good nor bad. */
+  info: EMAIL_TINTS.blue.ink,
+  /** The pale background behind info text. */
+  infoSurface: EMAIL_TINTS.blue.surface,
 } as const
+
+/**
+ * The same tokens for a client in dark mode.
+ *
+ * Not an inversion: a warm near-black page, a surface one step up, and every
+ * foreground re-measured on its new background. The brand green stays as it is,
+ * because a white label on brand-600 is still 5.1:1 either way.
+ */
+export const EMAIL_DARK_COLOURS = {
+  page: "#12140F",
+  card: "#1B1E19",
+  inset: "#22261F",
+  band: "#05170E",
+  bandSoft: "#0A2013",
+  onBandMuted: "#9FBFA8",
+  ink: "#F5F2E9",
+  body: "#D8D4C9",
+  muted: "#AFAEA2",
+  subtle: "#AFAEA2",
+  rule: "#33372E",
+  border: "#33372E",
+  accentInk: "#7FD6A2",
+} as const
+
+/** The tints again, darkened so a chip is a chip and not a lamp. */
+export const EMAIL_DARK_TINTS = {
+  green: { surface: "#14301F", ink: "#A8E6BF" },
+  amber: { surface: "#33280F", ink: "#F0C56A" },
+  rose: { surface: "#35191A", ink: "#F2A9A2" },
+  blue: { surface: "#16243A", ink: "#A9C7EE" },
+} as const
+
+/**
+ * Every foreground/background pair an email uses, light and dark.
+ *
+ * The test reads this list, so a colour added to a template without a pair here
+ * is a colour nobody measured. Every entry is text on a surface at 4.5:1. A
+ * hairline rule is not in the list and does not pretend to be: a divider is
+ * decoration, and WCAG's 3:1 rule for boundaries is about the edge of a control a
+ * person has to find, not about a line between two paragraphs.
+ */
+export const EMAIL_CONTRAST_PAIRS: readonly {
+  name: string
+  foreground: string
+  background: string
+  minimum: 4.5 | 3
+}[] = [
+  { name: "ink on paper", foreground: EMAIL_COLOURS.ink, background: EMAIL_COLOURS.page, minimum: 4.5 },
+  { name: "body on paper", foreground: EMAIL_COLOURS.body, background: EMAIL_COLOURS.page, minimum: 4.5 },
+  { name: "muted on paper", foreground: EMAIL_COLOURS.muted, background: EMAIL_COLOURS.page, minimum: 4.5 },
+  { name: "kicker on paper", foreground: EMAIL_COLOURS.accentInk, background: EMAIL_COLOURS.page, minimum: 4.5 },
+  { name: "ink on surface", foreground: EMAIL_COLOURS.ink, background: EMAIL_COLOURS.card, minimum: 4.5 },
+  { name: "body on surface", foreground: EMAIL_COLOURS.body, background: EMAIL_COLOURS.card, minimum: 4.5 },
+  { name: "muted on surface", foreground: EMAIL_COLOURS.muted, background: EMAIL_COLOURS.card, minimum: 4.5 },
+  { name: "link on surface", foreground: EMAIL_COLOURS.brand, background: EMAIL_COLOURS.card, minimum: 4.5 },
+  { name: "ink on inset", foreground: EMAIL_COLOURS.ink, background: EMAIL_COLOURS.inset, minimum: 4.5 },
+  { name: "body on inset", foreground: EMAIL_COLOURS.body, background: EMAIL_COLOURS.inset, minimum: 4.5 },
+  { name: "muted on inset", foreground: EMAIL_COLOURS.muted, background: EMAIL_COLOURS.inset, minimum: 4.5 },
+  { name: "button label", foreground: EMAIL_COLOURS.onBrand, background: EMAIL_COLOURS.brand, minimum: 4.5 },
+  { name: "band title", foreground: EMAIL_SURFACE, background: EMAIL_COLOURS.band, minimum: 4.5 },
+  { name: "band tagline", foreground: EMAIL_COLOURS.onBandMuted, background: EMAIL_COLOURS.band, minimum: 4.5 },
+  { name: "green chip", foreground: EMAIL_TINTS.green.ink, background: EMAIL_TINTS.green.surface, minimum: 4.5 },
+  { name: "amber chip", foreground: EMAIL_TINTS.amber.ink, background: EMAIL_TINTS.amber.surface, minimum: 4.5 },
+  { name: "rose chip", foreground: EMAIL_TINTS.rose.ink, background: EMAIL_TINTS.rose.surface, minimum: 4.5 },
+  { name: "blue chip", foreground: EMAIL_TINTS.blue.ink, background: EMAIL_TINTS.blue.surface, minimum: 4.5 },
+  { name: "dark: ink on card", foreground: EMAIL_DARK_COLOURS.ink, background: EMAIL_DARK_COLOURS.card, minimum: 4.5 },
+  { name: "dark: body on card", foreground: EMAIL_DARK_COLOURS.body, background: EMAIL_DARK_COLOURS.card, minimum: 4.5 },
+  { name: "dark: muted on card", foreground: EMAIL_DARK_COLOURS.muted, background: EMAIL_DARK_COLOURS.card, minimum: 4.5 },
+  { name: "dark: body on page", foreground: EMAIL_DARK_COLOURS.body, background: EMAIL_DARK_COLOURS.page, minimum: 4.5 },
+  { name: "dark: muted on page", foreground: EMAIL_DARK_COLOURS.muted, background: EMAIL_DARK_COLOURS.page, minimum: 4.5 },
+  { name: "dark: ink on surface", foreground: EMAIL_DARK_COLOURS.ink, background: EMAIL_DARK_COLOURS.card, minimum: 4.5 },
+  { name: "dark: body on inset", foreground: EMAIL_DARK_COLOURS.body, background: EMAIL_DARK_COLOURS.inset, minimum: 4.5 },
+  { name: "dark: muted on inset", foreground: EMAIL_DARK_COLOURS.muted, background: EMAIL_DARK_COLOURS.inset, minimum: 4.5 },
+  { name: "dark: kicker", foreground: EMAIL_DARK_COLOURS.accentInk, background: EMAIL_DARK_COLOURS.card, minimum: 4.5 },
+  { name: "dark: kicker on page", foreground: EMAIL_DARK_COLOURS.accentInk, background: EMAIL_DARK_COLOURS.page, minimum: 4.5 },
+  { name: "dark: band tagline", foreground: EMAIL_DARK_COLOURS.onBandMuted, background: EMAIL_DARK_COLOURS.band, minimum: 4.5 },
+  { name: "dark: band title", foreground: EMAIL_SURFACE, background: EMAIL_DARK_COLOURS.band, minimum: 4.5 },
+  { name: "dark: green chip", foreground: EMAIL_DARK_TINTS.green.ink, background: EMAIL_DARK_TINTS.green.surface, minimum: 4.5 },
+  { name: "dark: amber chip", foreground: EMAIL_DARK_TINTS.amber.ink, background: EMAIL_DARK_TINTS.amber.surface, minimum: 4.5 },
+  { name: "dark: rose chip", foreground: EMAIL_DARK_TINTS.rose.ink, background: EMAIL_DARK_TINTS.rose.surface, minimum: 4.5 },
+  { name: "dark: blue chip", foreground: EMAIL_DARK_TINTS.blue.ink, background: EMAIL_DARK_TINTS.blue.surface, minimum: 4.5 },
+]
 
 /** The stack an email asks for: the reader's own system font, never a download. */
 export const EMAIL_FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+
+/**
+ * The heading stack: a serif the reader already has.
+ *
+ * A headline set in Georgia beside body text in the reader's own sans is what
+ * makes an email read as written rather than generated, and Georgia ships with
+ * every Windows and macOS install, so nothing is downloaded. The fallbacks are
+ * ordered so a Linux client lands on a serif too, never on a monospace.
+ */
+export const EMAIL_HEADING_STACK =
+  "Georgia,'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua','Times New Roman',serif"
+
+/** The type scale an email uses, in pixels. One scale, no ad-hoc sizes. */
+export const EMAIL_TEXT = {
+  /** The one h1 of a message. */
+  h1: 29,
+  /** A section heading inside a message. */
+  h2: 21,
+  /** A card title. */
+  h3: 17,
+  /** The amount on a sale or a commission: the number the reader came for. */
+  figure: 34,
+  /** Body text. */
+  body: 16,
+  /** A row label, a footnote. */
+  small: 13,
+  /** A kicker, a tagline: always with letter-spacing. */
+  micro: 11,
+} as const
 
 /** The stack for a code: a monospace face every client already has. */
 export const EMAIL_MONO_STACK = "'Courier New',Courier,monospace"

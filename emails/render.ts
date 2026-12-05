@@ -44,9 +44,24 @@ export const PLAIN_TEXT_OPTIONS = {
 /** The doctype is not part of React's output, and a mail client wants it. */
 const DOCTYPE = "<!DOCTYPE html>\n"
 
+/**
+ * Two things React 19 adds that an email does not want.
+ *
+ *   * `<link rel="preload" as="image">` in the head. It is a browser fetch hint:
+ *     no mail client uses it, and it names the wordmark a second time. Removed.
+ *   * `charSet="utf-8"` in camelCase. HTML attribute names are case-insensitive
+ *     so it works either way, but a pasted template that reads `charset` is one
+ *     less thing to wonder about.
+ */
+function normaliseMarkup(markup: string): string {
+  return markup
+    .replace(/<link[^>]+rel="preload"[^>]*>/g, "")
+    .replace(/\bcharSet=/g, "charset=")
+}
+
 /** One template's markup, with a doctype a mail client recognises. */
 export function renderEmailHtml(node: ReactElement): string {
-  const markup = renderToStaticMarkup(node)
+  const markup = normaliseMarkup(renderToStaticMarkup(node))
 
   return markup.startsWith("<!DOCTYPE") ? markup : `${DOCTYPE}${markup}`
 }

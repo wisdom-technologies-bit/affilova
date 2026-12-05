@@ -1,25 +1,22 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`email templates > snapshots the text versions 1`] = `
-"Payment received
+"Your download is ready
 
-Order AFV-2026-000142 is paid. The link below opens your downloads.
-
-Product
+Your file is ready. The link below opens it, and it keeps working for as long as the order stands.
 
 Instagram Growth Playbook
 
-Amount paid
+Paid ₦25,000
 
-₦25,000
 
-Date
 
+Order AFV-2026-000142
+
+Paid on
 18 Nov 2026, 11:00 (West Africa Time)
-
-Order
-
-AFV-2026-000142
+Total paid
+₦25,000
 
 Open your downloads https://affilova.example/access/token.sig
 
@@ -29,107 +26,124 @@ Refunds
 
 Requests are accepted within 72 hours of purchase. The download page has the request form while the window is open.
 
-Keep this email: it is the fastest way back to your downloads, and the link works while the order stands.
+Keep this email. It is the fastest way back to your files, and the link stops working when the order is refunded.
 
 You are receiving this because you bought this product on Affilova.
 
-Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
+Questions? Write to hello@affilova.com, or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+This is an account email about your own orders, payouts or sign-in, so there is no unsubscribe link.
+
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)
+
+Home https://affilova.example/ · Contact https://affilova.example/contact · Terms https://affilova.example/terms-of-service · Privacy https://affilova.example/privacy-policy · Refund policy https://affilova.example/refund-policy"
 `;
 
 exports[`email templates > snapshots the text versions 2`] = `
-"You made a sale
+"A sale just landed
 
-Instagram Growth Playbook sold on order AFV-2026-000142.
-
-Sale amount
-
-₦25,000
-
-Your share
+Your share is held until 25 Nov 2026, 11:00 (West Africa Time). After that it can be withdrawn.
 
 ₦20,000
 
+Your share of order AFV-2026-000142.
+
+Instagram Growth Playbook
+
+Sold for ₦25,000
+
+Order AFV-2026-000142
+
+Sale amount
+₦25,000
+Your share
+₦20,000
 Available to withdraw
-
 25 Nov 2026, 11:00 (West Africa Time)
-
-Order
-
-AFV-2026-000142
-
-Your share is held until the date above, then it can be withdrawn.
 
 Privacy
 
 The buyer's details are not included in this email. Your balance and every sale are on your dashboard.
 
+Open your sales https://affilova.example →
+
 You are receiving this because you sell on Affilova.
 
-Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
+Questions? Write to hello@affilova.com, or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+This is an account email about your own orders, payouts or sign-in, so there is no unsubscribe link.
+
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)
+
+Home https://affilova.example/ · Contact https://affilova.example/contact · Terms https://affilova.example/terms-of-service · Privacy https://affilova.example/privacy-policy · Refund policy https://affilova.example/refund-policy"
 `;
 
 exports[`email templates > snapshots the text versions 3`] = `
-"You earned a commission
+"Commission earned
 
-Your link led to a sale of Instagram Growth Playbook on order AFV-2026-000142.
-
-Commission
+This commission is held until 25 Nov 2026, 11:00 (West Africa Time). After that you can withdraw it.
 
 ₦5,000
 
-Available to withdraw
+Your commission on order AFV-2026-000142.
 
+Instagram Growth Playbook
+
+Order AFV-2026-000142
+
+Commission
+₦5,000
+Available to withdraw
 25 Nov 2026, 11:00 (West Africa Time)
 
-Order
-
-AFV-2026-000142
-
-It is held until the date above, then it can be withdrawn.
+The rate is the one on the product when the sale was made.
 
 Privacy
 
 The buyer's details are not included in this email. Every commission is listed on your affiliate dashboard.
 
+Open your commissions https://affilova.example →
+
 You are receiving this because your affiliate link led to a sale on Affilova.
 
-Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
+Questions? Write to hello@affilova.com, or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+This is an account email about your own orders, payouts or sign-in, so there is no unsubscribe link.
+
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)
+
+Home https://affilova.example/ · Contact https://affilova.example/contact · Terms https://affilova.example/terms-of-service · Privacy https://affilova.example/privacy-policy · Refund policy https://affilova.example/refund-policy"
 `;
 
 exports[`email templates > snapshots the text versions 4`] = `
 "Your refund was issued
 
-Order AFV-2026-000142 for Instagram Growth Playbook was refunded.
+Refunded
 
-Amount refunded
+Downloads for this order have stopped. The link in your receipt no longer opens the files.
 
-₦25,000
+Order AFV-2026-000142
 
 Product
-
 Instagram Growth Playbook
-
-Order
-
-AFV-2026-000142
+Amount refunded
+₦25,000
 
 When the money arrives
 
 The money goes back to the account you paid with. How long it takes depends on that bank, not on us.
 
-Downloads for this order are no longer available.
 
-If you did not ask for this refund, contact us using the address below.
+
+If you did not ask for this refund, reply to this email or use the contact page and we will look at it with you.
 
 You are receiving this because you bought this product on Affilova and it was refunded.
 
-Questions? Write to hello@affilova.com or use the contact page https://affilova.example/contact.
+Questions? Write to hello@affilova.com, or use the contact page https://affilova.example/contact.
 
-Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)"
+This is an account email about your own orders, payouts or sign-in, so there is no unsubscribe link.
+
+Affilova is operated by WISDOM TECHNOLOGIES LIMITED, No.3 Chief Sir Sam Okereke Street, Umudike, Abia State (registration no. RC 9107303)
+
+Home https://affilova.example/ · Contact https://affilova.example/contact · Terms https://affilova.example/terms-of-service · Privacy https://affilova.example/privacy-policy · Refund policy https://affilova.example/refund-policy"
 `;

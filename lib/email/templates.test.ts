@@ -95,7 +95,9 @@ describe("email templates", () => {
     // 23:30 UTC on 18 November is 00:30 on the 19th in Lagos.
     expect(email.html).toContain("19 Nov 2026")
     expect(email.html).toContain("within 72 hours of purchase")
-    expect(email.subject).toBe("Your download link: Instagram Growth Playbook")
+    // The subject was rewritten with the rest of the copy: it says what the
+    // reader can now do, and the title is cut to keep the whole line at 60.
+    expect(email.subject).toBe("Your download is ready: Instagram Growth Playbook")
   })
 
   it("uses the brand button and the existing logo, and no tracking pixel", () => {
@@ -110,7 +112,9 @@ describe("email templates", () => {
     })
 
     expect(email.html).toContain("#107F3E")
-    expect(email.html).toContain("https://affilova.example/brand/email/affilova-logo-email.png")
+    // The band is dark, so the header uses the white wordmark. Both files are
+    // 720x237 and both live in public/brand/email.
+    expect(email.html).toContain("https://affilova.example/brand/email/affilova-logo-email-white.png")
     expect(email.html).not.toMatch(/width=["']?1["']?[^>]*height=["']?1/i)
     expect(email.html).not.toContain("utm_")
   })

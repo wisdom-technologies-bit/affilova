@@ -74,42 +74,109 @@ Every message is built with [React Email](https://react.email) and lives in
 
 ```
 emails/
-  components/        EmailLayout, Heading, Paragraph, PrimaryButton, InfoBox,
-                     OrderSummary, Code, SecondaryText
+  components/        the system: EmailLayout, HeaderBand, Kicker, Headline, Note,
+                     Divider, Chip, InfoBox, ProductRow, OrderSummary, KeyFacts,
+                     Figure, CodeBlock, PrimaryButton, TextLink, Spacer
   templates/         one file per message, each with typed props, a sample
                      props export and a subject function
+  dark-mode.ts       lifts the prefers-color-scheme block out, for review only
+  subject.ts         subject and preheader assembly, with the length limits
   dist/              the four Supabase Auth templates, rendered and committed
   catalog.ts         every template with the props the style guide shows it with
   render.ts          one template to { html, text }
 ```
 
-**The rules every template follows.** They are asserted for every template in
-`emails/templates.test.ts`, so a new template is covered by adding it to the
-catalogue.
+### What the emails look like, and why
 
-- 600px maximum width, `lang="en"`, one `<h1>`, and a preview line that is hidden
-  from the body.
-- The brand header uses the existing `/brand/email/affilova-logo-email.png` with
-  alt text. That image and the links are the only remote requests.
-- Inline styles only. No stylesheet, no `@import`, no `@font-face`, no external
-  font: the stack is the reader's own system font.
-- No tracking pixel, no open tracking, no click rewriting. The only images are
-  the logo.
-- The primary button is `brand-600` (#107F3E) with white text, at least 44px high,
-  and the link is **printed underneath it** as text, so a client that drops the
-  background colour still leaves a way through.
-- Colours and spacing come from `lib/design/tokens.ts` (`EMAIL_COLOURS`,
-  `EMAIL_SPACE_PX`, `EMAIL_FONT_STACK`). A test fails on a hex value in the HTML
-  that is not one of those tokens.
-- Contrast is checked at 4.5:1 for body text, the button label and each semantic
-  pair, using `lib/design/contrast.ts`.
-- Every message is under 100 KB, and every link in it is absolute `https`.
+The first set of templates looked machine-made: a centred logo on a cold white
+card, a generic heading, uniform blocks. The rewrite takes the techniques the
+OtakuNaija newsletters use and none of their brand:
+
+- **A page, not a card.** A full-width deep green band at the top, the white
+  wordmark at its left edge, the message's category at its right in small caps.
+  Nothing is centred. Below it, a warm paper page (`#F6F2EA`) with white blocks on
+  it, because a cold white page beside a dark band reads as two emails stitched
+  together.
+- **A kicker above the headline**: the category in 11px capitals, letter-spaced,
+  in accent ink.
+- **One h1, left aligned, sentence case, specific**, set in Georgia with web-safe
+  serif fallbacks. A headline in a serif beside body text in the reader's own sans
+  is most of the difference between "a page someone wrote" and "a template".
+- **A note** with a left rule, a top rule or an underline, chosen per template and
+  fixed in the source: the one sentence the reader needs next ("Your file is
+  ready. The link below opens it…").
+- **A receipt**, not a table: hairline rows, the total in the heading face, the
+  order number in monospace as the card's own header line.
+- **A product row** with an optional cover, and no image at all when there is
+  none.
+- **One bulletproof button**, and the link printed underneath it.
+
+Each template makes its own layout decision from the same blocks: the receipt
+leads with the product and closes with the refund window, a sale leads with the
+amount in 34px, a payout leads with a status chip, the staff emails are a compact
+fact table with one button, and the four auth emails are short enough to read on a
+phone in a hurry. `docs/email-copy.md` holds every line of copy.
+
+### The rules every template follows
+
+They are asserted for every template in `emails/templates.test.ts`, so a new
+template is covered by adding it to the catalogue.
+
+- 600px fixed table width (Outlook ignores `max-width` on a table), `lang="en"`,
+  `dir="ltr"`, one `<h1>`, `role="presentation"` on every layout table, and a
+  preheader hidden from the body.
+- The band uses `/brand/email/affilova-logo-email-white.png` with alt text,
+  width and height, `display:block`. That image and the links are the only remote
+  requests.
+- Inline styles only, plus one `<style>` block for dark mode and the phone rules.
+  No stylesheet, no `@import`, no `@font-face`, no external font. No `flex`, no
+  `grid`, no `position`, no CSS background image.
+- No tracking pixel, no open tracking, no click rewriting.
+- The primary button is `brand-600` (#107F3E) with white text, 46px high, carries
+  a VML `roundrect` for Outlook inside a conditional comment, and the link is
+  **printed underneath it** as text, so a client that drops the background colour
+  still leaves a way through.
+- Colours come from `lib/design/tokens.ts` (`EMAIL_COLOURS`, `EMAIL_DARK_COLOURS`,
+  `EMAIL_TINTS`, `EMAIL_DARK_TINTS`, the font stacks, `EMAIL_TEXT`). A test fails
+  on a hex value in the HTML that is not one of those tokens.
+- Contrast is checked at 4.5:1 for every foreground/background pair in
+  `EMAIL_CONTRAST_PAIRS`, in light and in dark, using `lib/design/contrast.ts`.
+  The screenshot harness re-measures the rendered page, which is how a dark-mode
+  footer link that kept its light-mode grey was caught.
+- Every message is under 94 KB (Gmail clips near 102 KB), and every link in it is
+  absolute `https`.
 - User-supplied text (a product title, a name, a rejection reason) is escaped by
-  React. A test renders a `<script>` tag, quotes, ampersands and a 500-character
-  title through a real template and asserts the markup is escaped and the message
-  stays small.
-- A product title in a **subject** is flattened to one line and cut to 80
-  characters, ellipsis included (`emails/subject.ts`).
+  React, wraps rather than overflowing, and a 300-character title or a 300-
+  character string with no spaces in it does not break the layout. A test renders
+  both through a real template.
+- A subject is flattened to one line and cut to **60 characters**, the preheader
+  to **90** (`emails/subject.ts`), so neither is clipped where it is read.
+
+### Dark mode
+
+Each message carries a `prefers-color-scheme: dark` block that repaints the page,
+the surface, the card, the inset, the ink, the body, the muted, the rules, the
+band and each tint, plus `color-scheme` and `supported-color-schemes` meta tags.
+Apple Mail and Outlook for Mac honour it. Gmail's apps invert on their own and
+ignore it, so nothing depends on it: every colour is also set inline, and no pair
+in the dark set is white on white or pure black on pure black.
+
+The class names are the contract (`.em-page`, `.em-card`, `.em-inset`, `.em-ink`,
+`.em-body`, `.em-muted`, `.em-rule`, `.em-band`, `.em-kicker`, `.em-link`,
+`.em-tint-<tint>`). Every element with an inline colour also carries its class,
+because an inline colour beats an inherited one.
+
+### The copy gate
+
+`lib/email/copy-gate.ts` is a pure function, `checkCopy()`, that refuses a subject
+over 60 characters, a preheader over 90, an em dash, an exclamation mark in a
+subject, an emoji, a word in capitals that is not on an acronym allowlist, and a
+list of phrases ("unlock", "seamless", "we're excited", "journey", …). It runs
+over every rendered template with its sample props and with hostile ones, and over
+the visible and plain-text parts, not just the subject.
+
+What it cannot check is whether a sentence is true or whether it is the right
+sentence, which is what `docs/email-copy.md` is for.
 
 **The callers did not change.** The public functions in `lib/email/templates.ts`
 (`purchaseReceiptEmail`, `withdrawalNoticeEmail`, …) keep their names, their props
@@ -128,9 +195,17 @@ synchronous call is the one path.
 `/design/emails`, behind the same staff guard and two-factor wrapper as the rest
 of `/design`. Every template is rendered with its sample props inside an iframe
 with an empty `sandbox` attribute (no scripts, no forms, no top navigation), at
-600px and at 360px, with its plain-text version underneath. The frames are the
-real templates, not screenshots. `docs/design-review/emails/` holds the review
-screenshots taken from that page.
+600px and at 360px, in light and in dark, with its subject, preheader and
+plain-text version beside it. The frames are the real templates, not screenshots.
+The dark frames are the same document with its `prefers-color-scheme` block lifted
+to the top level by `emails/dark-mode.ts`, because a frame on a page cannot ask
+the operating system anything. The four Supabase templates carry a copy button,
+because those files are pasted into the dashboard by hand.
+
+`docs/design-review/emails-2/` holds the review screenshots taken from that page.
+`scripts/design-review/capture-emails.mjs` refuses to save a screenshot of a
+message with a failing image, a console error or a text/background pair under
+4.5:1, because a picture of a broken email looks like a design decision.
 
 **The four Supabase Auth templates** are not sent by this application: Supabase
 sends them. They are in `emails/templates/auth.tsx` so they share the layout and

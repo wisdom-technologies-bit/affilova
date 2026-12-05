@@ -1101,9 +1101,15 @@ export function DesignSystemGuide() {
       >
         <p className="max-w-reading text-dense text-text-muted">
           Email is the one surface where a stylesheet is not an option: the tokens are inline, the
-          font stack is the reader&apos;s own, and there is no tracking pixel. Each template is shown
-          at 600px and 360px, inside a sandboxed frame with no scripts, with its plain-text version
-          underneath.
+          font stack is the reader&apos;s own, and there is no tracking pixel. The emails are set as a
+          page rather than a card: a deep green band with the white wordmark at its left edge, a
+          serif headline, a warm paper page with white blocks on it, and one solid button.
+        </p>
+        <p className="mt-3 max-w-reading text-dense text-text-muted">
+          Each template is shown at 600px and 360px, in light and in dark, inside a sandboxed frame
+          with no scripts, with its subject, preheader and plain-text version beside it. The dark
+          frames are the same document with its <code>prefers-color-scheme</code> block lifted to the
+          top level, which is the only way a frame on a page can show what Apple Mail will show.
         </p>
         <p className="mt-3">
           <Link

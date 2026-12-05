@@ -1,15 +1,29 @@
-import { EmailLayout, InfoBox, OrderSummary, Paragraph } from "@/emails/components"
-import type { InfoBoxTone } from "@/emails/components"
+import {
+  Chip,
+  EmailLayout,
+  Figure,
+  InfoBox,
+  Note,
+  OrderSummary,
+  Paragraph,
+  SecondaryText,
+  Spacer,
+} from "@/emails/components"
 import type { BrandingUrls } from "@/emails/types"
 import { formatNaira } from "@/lib/catalog/money"
+import type { EmailTint } from "@/lib/design/tokens"
+import { PAYOUT_DAYS_TEXT } from "@/lib/site-config"
 
 // Payouts: the four things that can happen to a withdrawal.
 //
-// One template and four states, because the shape is the same: what happened,
-// the three amounts, and where the money is now. The subject and the heading
-// differ, so a person scanning an inbox knows which one arrived without opening
-// it, and the tone of the box differs without colour being the only signal: the
-// words say it too.
+// One template and four states, because the shape is the same: what happened, the
+// amount that arrived or came back, and where the money is now. The subject, the
+// heading, the chip's word and the chip's tint all change, so a person scanning an
+// inbox knows which one arrived without opening it, and the word is the signal
+// before the colour is.
+//
+// The account number is never in this message. The props do not carry it and this
+// template does not ask for it.
 
 export type WithdrawalNoticeStatus = "paid" | "failed" | "reversed" | "rejected"
 
@@ -26,44 +40,56 @@ export interface WithdrawalNoticeProps {
 interface NoticeCopy {
   subject: string
   heading: string
+  /** The word in the chip. */
+  chip: string
+  tint: EmailTint
   lead: string
   closing: string
-  tone: InfoBoxTone
   boxTitle: string
+  /** The line beside the subject: short enough to survive a narrow inbox list. */
+  preheader: string
 }
 
 const COPY: Readonly<Record<WithdrawalNoticeStatus, NoticeCopy>> = {
   paid: {
     subject: "Your withdrawal was paid",
     heading: "Your withdrawal was paid",
+    chip: "Paid",
+    tint: "green",
     lead: "The transfer to your payout account has been sent.",
     closing: "How soon it shows in your account depends on your bank.",
-    tone: "success",
     boxTitle: "Sent",
+    preheader: "The transfer has been sent. Your bank decides how soon it shows.",
   },
   failed: {
     subject: "Your withdrawal did not go through",
     heading: "Your withdrawal did not go through",
+    chip: "Failed",
+    tint: "amber",
     lead: "The transfer could not be completed.",
     closing: "The full amount is back in your available balance. You can request it again.",
-    tone: "warning",
     boxTitle: "Back in your balance",
+    preheader: "Nothing left. The full amount is back in your available balance.",
   },
   reversed: {
     subject: "Your withdrawal was reversed",
     heading: "Your withdrawal was reversed",
+    chip: "Reversed",
+    tint: "blue",
     lead: "The transfer was sent back before it reached your account.",
     closing: "The full amount is back in your available balance. You can request it again.",
-    tone: "warning",
     boxTitle: "Back in your balance",
+    preheader: "Nothing left. The full amount is back in your available balance.",
   },
   rejected: {
     subject: "Your withdrawal was not approved",
     heading: "Your withdrawal was not approved",
+    chip: "Rejected",
+    tint: "rose",
     lead: "We reviewed this request and did not approve it.",
     closing: "The full amount is back in your available balance.",
-    tone: "danger",
     boxTitle: "Not approved",
+    preheader: "Nothing left. The full amount is back in your available balance.",
   },
 }
 
@@ -73,32 +99,53 @@ export function withdrawalNoticeSubject(status: WithdrawalNoticeStatus): string 
 
 export function WithdrawalNotice(props: WithdrawalNoticeProps) {
   const copy = COPY[props.status]
-  const reason = props.status === "rejected" && props.reason !== null && props.reason !== undefined
-    ? props.reason.trim()
-    : ""
+  const reason =
+    props.status === "rejected" && props.reason !== null && props.reason !== undefined
+      ? props.reason.trim()
+      : ""
 
   return (
     <EmailLayout
       branding={props.branding}
+      category="Payout"
+      kicker="Payout"
       heading={copy.heading}
-      previewText={copy.lead}
+      previewText={copy.preheader}
       reason="You are receiving this because you requested a withdrawal from your Affilova balance."
+      tone="paper"
     >
-      <Paragraph>{copy.lead}</Paragraph>
+      <Chip tint={copy.tint}>{copy.chip}</Chip>
 
+      <Spacer height={18} />
+      <Figure>{formatNaira(props.netKobo)}</Figure>
+      <Spacer height={4} />
+      <Paragraph tone="muted">{copy.lead}</Paragraph>
+
+      <Spacer height={16} />
       <OrderSummary
         rows={[
           { label: "Amount", value: formatNaira(props.grossKobo) },
           { label: "Fee", value: formatNaira(props.feeKobo) },
-          { label: "You receive", value: formatNaira(props.netKobo) },
+          { label: "You receive", value: formatNaira(props.netKobo), emphasis: true },
         ]}
       />
 
-      <InfoBox tone={copy.tone} title={copy.boxTitle}>
+      <Spacer height={20} />
+      <InfoBox tint={copy.tint} title={copy.boxTitle}>
         {reason === "" ? copy.closing : `Reason: ${reason}. ${copy.closing}`}
       </InfoBox>
 
-      <Paragraph>Your account number is never included in our emails.</Paragraph>
+      <Spacer height={18} />
+      <Note placement="underline">
+        Your account number is never included in our emails. Check the last four digits on your
+        payout screen before you request the next one.
+      </Note>
+
+      <Spacer height={10} />
+      <SecondaryText>
+        Payouts are sent {PAYOUT_DAYS_TEXT}. A request made at the weekend goes out on the next
+        working day.
+      </SecondaryText>
     </EmailLayout>
   )
 }

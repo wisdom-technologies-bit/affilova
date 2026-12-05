@@ -350,8 +350,12 @@ not.** No seam was added to work around it, because the workaround Cloudflare
 recommends is a real key in a test project, not a code change. The consequence is
 recorded per scenario below: the checkout form itself is not covered by any
 scenario, and `05`/`10`/`11` are covered because sign-in only needs the widget to
-issue a token — the app's sign-in action does not require a Turnstile token to be
-redeemed on the server.
+issue a token: `app/auth/actions.ts` never calls the verifier. Worth knowing when
+reading the rest of this: that makes the sign-in widget a client-side gate, so a
+script that posts the form directly is not challenged. Checkout and the resend
+form do redeem their tokens on the server. This is pre-existing behaviour, not
+something this change altered, and it is recorded here because the suite is the
+first thing that measured it.
 
 ## Results in the sandbox that built this (5 December 2026)
 

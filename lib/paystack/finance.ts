@@ -2,6 +2,7 @@ import "server-only"
 
 import { z } from "zod"
 
+import { paystackBaseUrlOverride } from "@/lib/e2e"
 import { getPaystackEnv } from "@/lib/env"
 import { logger } from "@/lib/logger"
 import {
@@ -514,6 +515,12 @@ function parseDate(value: string | null): Date | null {
 /** The configured client, built on first use so a build never reads a key. */
 export function getFinanceClient(): FinanceClient {
   const env = getPaystackEnv()
+  // Guarded test seam (lib/e2e.ts): undefined in every real deployment.
+  const baseUrl = paystackBaseUrlOverride()
 
-  return createFinanceClient({ secretKey: env.PAYSTACK_SECRET_KEY, fetch: globalThis.fetch })
+  return createFinanceClient({
+    secretKey: env.PAYSTACK_SECRET_KEY,
+    fetch: globalThis.fetch,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
+  })
 }

@@ -5,6 +5,8 @@ import { z } from "zod"
 import { getPaystackEnv, type PaystackMode } from "@/lib/env"
 import { logger } from "@/lib/logger"
 
+import { paystackBaseUrlOverride } from "@/lib/e2e"
+
 import { PAYSTACK_API_BASE, PAYSTACK_TIMEOUT_MS, PaystackError } from "./client"
 
 // The transfer (payout) calls: banks, account resolution, recipients, balance,
@@ -481,6 +483,12 @@ function getModeFromKey(secretKey: string): PaystackMode {
 /** Built on first use, so importing this module never reads a variable. */
 export function getPaystackTransfers(): PaystackTransfers {
   const env = getPaystackEnv()
+  // Guarded test seam (lib/e2e.ts): undefined in every real deployment.
+  const baseUrl = paystackBaseUrlOverride()
 
-  return createPaystackTransfers({ secretKey: env.PAYSTACK_SECRET_KEY, fetch: globalThis.fetch })
+  return createPaystackTransfers({
+    secretKey: env.PAYSTACK_SECRET_KEY,
+    fetch: globalThis.fetch,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
+  })
 }

@@ -2,6 +2,7 @@ import "server-only"
 
 import { z } from "zod"
 
+import { paystackBaseUrlOverride } from "@/lib/e2e"
 import { getPaystackEnv, type PaystackMode } from "@/lib/env"
 import { logger } from "@/lib/logger"
 
@@ -428,8 +429,14 @@ function getModeFromKey(secretKey: string): PaystackMode {
  */
 export function getPaystackClient(): PaystackClient {
   const env = getPaystackEnv()
+  // Guarded test seam (lib/e2e.ts): undefined in every real deployment.
+  const baseUrl = paystackBaseUrlOverride()
 
-  return createPaystackClient({ secretKey: env.PAYSTACK_SECRET_KEY, fetch: globalThis.fetch })
+  return createPaystackClient({
+    secretKey: env.PAYSTACK_SECRET_KEY,
+    fetch: globalThis.fetch,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
+  })
 }
 
 export async function initializeTransaction(

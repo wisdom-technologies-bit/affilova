@@ -152,6 +152,18 @@ template is covered by adding it to the catalogue.
 - A subject is flattened to one line and cut to **60 characters**, the preheader
   to **90** (`emails/subject.ts`), so neither is clipped where it is read.
 
+### Product covers
+
+A receipt, a sale notice and a commission notice can show the product's cover.
+The prop is `coverUrl?: string | null`, and it is optional because no caller has
+the data yet: `lib/commerce/order-summary.ts` selects a product's title and price
+and no image, and that file is out of scope for this pass. A caller that has a
+Cloudinary public id builds the URL with `emailCoverUrl()` in `emails/cover.ts`,
+which goes through the existing `cloudinaryImageUrl()` with a JPEG transform at
+240 pixels for a 120 pixel box: Outlook does not render WebP, so `f_auto` is
+wrong here, and 2x keeps it sharp on a phone. No cover means no image and no
+empty box.
+
 ### Dark mode
 
 Each message carries a `prefers-color-scheme: dark` block that repaints the page,

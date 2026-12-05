@@ -50,10 +50,25 @@ jobs:
 
       # The runner starts the fakes, boots the app with .env.e2e, runs Playwright
       # and tears everything down. Any non-zero exit fails the job.
+      #
+      # CI=true is what turns on the single retry in playwright.config.ts and the
+      # JSON report the summary step reads. Nothing else differs from a local run.
       - name: Run the money loop
         run: node scripts/e2e/run.mjs
         env:
           CI: "true"
+
+      # Always, not only on failure: a green run's summary is how a reviewer sees
+      # what actually ran. The step never fails the job, because a missing report
+      # is already reported by the run step above it.
+      - name: Playwright summary in the job summary
+        if: always()
+        run: |
+          {
+            echo ""
+            node scripts/e2e/summary.mjs playwright-report/results.json || echo "The summary could not be built."
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the Playwright report
         if: failure()

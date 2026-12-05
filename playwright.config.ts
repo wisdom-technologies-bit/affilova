@@ -15,6 +15,12 @@ import { appUrl, fakeBrevoUrl, fakePaystackUrl, loadE2eEnv } from "./tests/e2e/s
 const env = loadE2eEnv()
 const baseURL = appUrl(env)
 
+// GitHub sets CI=true. The one retry is for CI only: a shared runner is slower
+// and noisier than a laptop, and a single flake should not fail a pull request —
+// but a retry on a developer's machine would hide a real race, so there is none
+// there.
+const isCi = process.env.CI === "true" || process.env.CI === "1"
+
 export default defineConfig({
   testDir: "./tests/e2e",
   // Only the specs. The support folder holds Vitest contract tests and helpers,
@@ -24,12 +30,17 @@ export default defineConfig({
   // data, so the files can run together. Two workers keeps the memory ceiling of
   // a small CI runner comfortable while still proving parallel safety.
   fullyParallel: true,
-  workers: process.env.CI === "true" ? 2 : 2,
-  forbidOnly: process.env.CI === "true",
-  retries: process.env.CI === "true" ? 1 : 0,
+  workers: 2,
+  forbidOnly: isCi,
+  retries: isCi ? 1 : 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  reporter: process.env.CI === "true" ? [["list"], ["html", { open: "never" }]] : [["list"]],
+  // The JSON report is what the workflow's job summary is built from, so it is
+  // written on CI whatever the outcome. It holds titles, statuses and durations
+  // only: no key, no address, no token.
+  reporter: isCi
+    ? [["list"], ["html", { open: "never" }], ["json", { outputFile: "playwright-report/results.json" }]]
+    : [["list"]],
   outputDir: "test-results",
   use: {
     baseURL,

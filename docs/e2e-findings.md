@@ -104,10 +104,25 @@ the browser ends up making, and everything after them is the real app: the
 ledger, the entitlement, the receipt email, the dashboards. The form, the widget
 and the redirect from checkout are not covered, and `docs/e2e.md` says so.
 
-**What would unblock it:** a third guarded seam, exactly like the Paystack and
-Brevo ones, pointing the siteverify URL at a fake when `E2E_MODE=1` outside
-production. It is not done here because this work was limited to the two seams
-in Part B. It is a small change and the right next one.
+**Update, 5 December 2026: half of it is solved, and no seam was needed.**
+
+Cloudflare's testing keys (page recorded in `docs/e2e.md`) do the client half:
+with `NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA` the widget renders
+in the built app, hands the form a token about two seconds after load and
+re-issues one after each reset. Sign-in and the rate-limit scenario are unblocked
+by that alone.
+
+They cannot do the server half, and Cloudflare says why on the same page: a
+successful siteverify with the dummy secret answers `hostname: "example.com"`
+with no `action`, while `lib/security/turnstile-verify.ts` requires one of this
+app's own host names and the action the form sent. That is a deliberate check
+doing its job, and Cloudflare's own advice is to test those checks with a real
+key, not to relax them.
+
+So the checkout form is still not driven in a browser, and the recommendation
+above stands unchanged: if that coverage is worth a seam, a third guarded
+siteverify URL behind `E2E_MODE=1` outside production is the smallest honest way
+to get it. Nothing in this change needed it, and no seam was added.
 
 ---
 

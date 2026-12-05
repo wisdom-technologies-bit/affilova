@@ -1,78 +1,123 @@
-import { TURNSTILE_BLOCKED, expect, test } from "./support/fixtures"
+import { expect, signInWithPassword, test, type AppName } from "./support/fixtures"
 import type { Role } from "./support/supabase"
 
 // Go/no-go item: no unauthenticated route returns private data, and every role
 // is refused what it must not reach.
 //
-// Every host is asked for one of its own pages by every role. The answer must be
-// one of: the page (200), a redirect to sign in, or a 403/404. A 200 on an admin
-// page for a customer is the failure this exists to catch.
+// Every role asks one app for its front page. The answer must be one of: the app
+// (200), a redirect to sign in, a redirect to the role chooser, or a 403/404. A
+// 200 on the admin app for a customer is the failure this exists to catch.
+//
+// The app is chosen the way the app itself chooses one: a host name, or — on the
+// single address a local run has — the preview override cookie that names the
+// same app (lib/host-routing.ts). Asking for /hosts/admin directly answers 404
+// for everybody, which would prove nothing.
 
-const HOST_PAGES: { role: Role | "anonymous"; path: string; host: string; expect: "allowed" | "refused" }[] = [
-  { role: "anonymous", path: "/hosts/account", host: "account", expect: "refused" },
-  { role: "anonymous", path: "/hosts/affiliate", host: "affiliate", expect: "refused" },
-  { role: "anonymous", path: "/hosts/merchant", host: "merchant", expect: "refused" },
-  { role: "anonymous", path: "/hosts/admin", host: "admin", expect: "refused" },
-  { role: "customer", path: "/hosts/account", host: "account", expect: "allowed" },
-  { role: "customer", path: "/hosts/admin", host: "admin", expect: "refused" },
-  { role: "customer", path: "/hosts/affiliate", host: "affiliate", expect: "refused" },
-  { role: "affiliate", path: "/hosts/affiliate", host: "affiliate", expect: "allowed" },
-  { role: "affiliate", path: "/hosts/admin", host: "admin", expect: "refused" },
-  { role: "vendor", path: "/hosts/merchant", host: "merchant", expect: "allowed" },
-  { role: "vendor", path: "/hosts/admin", host: "admin", expect: "refused" },
-  { role: "support", path: "/hosts/admin", host: "admin", expect: "allowed" },
-  { role: "moderator", path: "/hosts/admin", host: "admin", expect: "allowed" },
-  { role: "finance", path: "/hosts/admin", host: "admin", expect: "allowed" },
-  { role: "admin", path: "/hosts/admin", host: "admin", expect: "allowed" },
+interface MatrixRow {
+  role: Role
+  app: AppName
+  expect: "allowed" | "refused"
+  /** What the row is about, for the failure message. */
+  about: string
+}
+
+const ROWS: MatrixRow[] = [
+  { role: "customer", app: "account", expect: "allowed", about: "the buyer's own app" },
+  { role: "customer", app: "admin", expect: "refused", about: "the admin app" },
+  { role: "customer", app: "affiliate", expect: "refused", about: "the affiliate app" },
+  { role: "affiliate", app: "affiliate", expect: "allowed", about: "the affiliate's own app" },
+  { role: "affiliate", app: "admin", expect: "refused", about: "the admin app" },
+  { role: "vendor", app: "merchant", expect: "allowed", about: "the vendor's own app" },
+  { role: "vendor", app: "admin", expect: "refused", about: "the admin app" },
+  { role: "support", app: "admin", expect: "allowed", about: "the admin app, for staff" },
+  { role: "moderator", app: "admin", expect: "allowed", about: "the admin app, for staff" },
+  { role: "finance", app: "admin", expect: "allowed", about: "the admin app, for staff" },
+  { role: "admin", app: "admin", expect: "allowed", about: "the admin app, for staff" },
 ]
 
+/** The apps a signed-out visitor must never be let into. */
+const APPS: AppName[] = ["account", "affiliate", "merchant", "admin"]
+
+/** A redirect to sign in, to the role chooser, or a 403/404. A 200 is the bug. */
+function isRefusal(url: string, status: number): boolean {
+  return status === 403 || status === 404 || /\/sign-in/.test(url) || /\/start(?:[/?]|$)/.test(url)
+}
+
+// This block needs no database and no user: it is the sweep that must hold on
+// every deployment, and it is the one part of the matrix that runs without a
+// stack at all.
+test.describe("a signed-out visitor", () => {
+  for (const app of APPS) {
+    test(`asking for ${app} is refused`, async ({ page, selectApp }) => {
+      await selectApp(app)
+
+      const response = await page.goto("/", { waitUntil: "domcontentloaded" })
+      const status = response?.status() ?? 0
+
+      expect(isRefusal(page.url(), status), `a signed-out visitor reached ${app} with ${status}`).toBe(
+        true,
+      )
+    })
+  }
+})
+
 test.describe("the authorization matrix", () => {
-  for (const row of HOST_PAGES) {
-    test(`${row.role} asking for the ${row.host} host is ${row.expect}`, async ({
-      env,
+  for (const row of ROWS) {
+    test(`${row.role} asking for ${row.app} is ${row.expect}`, async ({
       page,
       makeUser,
       signIn,
-      context,
+      selectApp,
     }) => {
-      // Every non-anonymous row needs a session, and signing in is behind
-      // Turnstile today, so those rows are known failures rather than silent
-      // passes. The anonymous rows run for real.
-      if (row.role !== "anonymous") {
-        test.fixme(true, TURNSTILE_BLOCKED)
-      }
+      const user = await makeUser(row.role, `Matrix ${row.role}`)
 
-      if (row.role !== "anonymous") {
-        const user = await makeUser(row.role, `Matrix ${row.role}`)
-        await signIn(user)
-      }
+      await signIn(user)
+      await selectApp(row.app)
 
-      const host = env[`NEXT_PUBLIC_HOST_${row.host.toUpperCase()}`] ?? env.E2E_APP_URL
-
-      await context.addCookies([{ name: "e2e-host", value: row.host, url: env.E2E_APP_URL }])
-
-      const response = await page.goto(`${env.E2E_APP_URL}${row.path}`, { waitUntil: "domcontentloaded" })
+      const response = await page.goto("/", { waitUntil: "domcontentloaded" })
       const status = response?.status() ?? 0
+      const url = page.url()
 
       if (row.expect === "allowed") {
-        expect(status, `${row.role} was refused ${row.path} on ${host}`).toBeLessThan(400)
+        expect(status, `${row.role} was refused ${row.about}: ${url}`).toBeLessThan(400)
+        expect(isRefusal(url, status), `${row.role} was sent away from ${row.about}: ${url}`).toBe(
+          false,
+        )
       } else {
-        // Refused means a redirect to sign in, or a 403/404. A 200 is the bug.
-        const refused = status === 403 || status === 404 || /\/sign-in/.test(page.url())
-        expect(refused, `${row.role} reached ${row.path} with ${status}`).toBe(true)
+        expect(isRefusal(url, status), `${row.role} reached ${row.about} with ${status}: ${url}`).toBe(
+          true,
+        )
       }
     })
   }
 })
 
-test("staff without a second factor cannot reach an admin page", async ({ makeUser, signIn, page, env }) => {
-  test.fixme(true, TURNSTILE_BLOCKED)
+test("staff without a second factor cannot reach an admin page", async ({
+  env,
+  makeUser,
+  page,
+  selectApp,
+}) => {
+  // The rule this proves is only on when enforcement is on, which is what the
+  // end-to-end environment sets. Without it the assertion below would be false
+  // for a reason that has nothing to do with the app.
+  expect(
+    env.STAFF_MFA_ENFORCE,
+    "STAFF_MFA_ENFORCE must be true in .env.e2e: this scenario proves the enforced rule",
+  ).toBe("true")
 
   const staff = await makeUser("admin", "No Second Factor")
-  await signIn(staff)
 
-  await page.goto(`${env.E2E_APP_URL}/hosts/admin/finance`, { waitUntil: "domcontentloaded" })
+  // Signed in, but only with a password: no factor has ever been enrolled.
+  await signInWithPassword(page, staff)
 
-  // Whatever the app does today, it must not be the finance page itself.
-  expect(page.url()).not.toContain("/hosts/admin/finance")
+  await selectApp("admin")
+  await page.goto("/finance", { waitUntil: "domcontentloaded" })
+
+  // The admin app sends a staff session at AAL1 to enrolment, so the finance page
+  // is never rendered.
+  await expect(page).toHaveURL(/\/two-factor\/(enroll|verify)/)
+  // By path, not by the whole URL: the page carries the original address as
+  // ?next=, which is encoded and is not where the browser is.
+  expect(new URL(page.url()).pathname).not.toContain("finance")
 })

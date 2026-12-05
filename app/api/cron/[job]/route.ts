@@ -13,7 +13,7 @@ import {
   processPaidOrder,
   purgeOldWebhookEvents,
 } from "@/lib/commerce/db"
-import { runReconcileCron, runVatReminderCron } from "@/lib/admin/cron"
+import { runDisputeDeadlineCron, runReconcileCron, runVatReminderCron } from "@/lib/admin/cron"
 import { runReconcilePending } from "@/lib/commerce/reconcile"
 import { getServerEnv } from "@/lib/env"
 import { logger } from "@/lib/logger"
@@ -50,6 +50,7 @@ const PAYOUT_PROCESS_JOB = "payout-process"
 const RECONCILE_DAILY_JOB = "reconcile-daily"
 const VAT_REMINDERS_JOB = "vat-reminders"
 const PAYOUT_RECONCILE_JOB = "payout-reconcile"
+const DISPUTE_DEADLINES_JOB = "dispute-deadlines"
 
 // The endpoint only accepts these names.
 const ALLOWED_JOBS = [
@@ -64,6 +65,11 @@ const ALLOWED_JOBS = [
   PAYOUT_RUN_JOB,
   PAYOUT_PROCESS_JOB,
   PAYOUT_RECONCILE_JOB,
+  // The three that had a handler but were never listed, so they answered 404:
+  // reconcile-daily, vat-reminders and the new dispute-deadlines. See docs/cron.md.
+  RECONCILE_DAILY_JOB,
+  VAT_REMINDERS_JOB,
+  DISPUTE_DEADLINES_JOB,
 ]
 
 // How long a webhook delivery is remembered for duplicate detection. Paystack's
@@ -454,7 +460,7 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
       // A difference is stored and, above the threshold, logged at error level
       // so Sentry sees it. A difference never fails this job: it is information,
       // and a 500 here would only store the same row again on the retry.
-      const outcome = await runReconcileCron()
+      const outcome = await runReconcileCron(new Date())
 
       await recordHeartbeatSafely(RECONCILE_DAILY_JOB, "ok", startedAt)
 
@@ -479,6 +485,23 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
     } catch (error) {
       await recordHeartbeatSafely(VAT_REMINDERS_JOB, "error", startedAt, shortMessage(error))
       logger.error("cron_job_failed", { job: VAT_REMINDERS_JOB, reason: shortMessage(error) })
+
+      return json({ ok: false }, 500)
+    }
+  }
+
+  if (job === DISPUTE_DEADLINES_JOB) {
+    try {
+      // One email per dispute per deadline state, claimed in email_log so an
+      // hourly schedule sends each warning once.
+      const summary = await runDisputeDeadlineCron(new Date())
+
+      await recordHeartbeatSafely(DISPUTE_DEADLINES_JOB, "ok", startedAt)
+
+      return json({ ok: true, ...summary }, 200)
+    } catch (error) {
+      await recordHeartbeatSafely(DISPUTE_DEADLINES_JOB, "error", startedAt, shortMessage(error))
+      logger.error("cron_job_failed", { job: DISPUTE_DEADLINES_JOB, reason: shortMessage(error) })
 
       return json({ ok: false }, 500)
     }

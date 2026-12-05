@@ -182,6 +182,11 @@ export type DisputeQueueRow = {
   providerResolvedAt: string | null
   needsDecision: boolean
   maskedEmail: string
+  /** The provider's evidence deadline, when Paystack sent one. */
+  dueAt: string | null
+  providerDisputeId: number | null
+  evidenceStatus: string
+  evidenceSubmittedAt: string | null
 }
 
 export type LedgerAccount = {
@@ -662,6 +667,10 @@ export function parseDisputeQueueRow(v: Record<string, unknown>): DisputeQueueRo
     providerResolvedAt: toTextOrNull(v.provider_resolved_at),
     needsDecision: toBoolean(v.needs_decision),
     maskedEmail: toText(v.masked_email),
+    dueAt: toTextOrNull(v.due_at),
+    providerDisputeId: typeof v.provider_dispute_id === "number" ? v.provider_dispute_id : null,
+    evidenceStatus: toText(v.evidence_status) === "" ? "none" : toText(v.evidence_status),
+    evidenceSubmittedAt: toTextOrNull(v.evidence_submitted_at),
   }
 }
 
@@ -945,4 +954,375 @@ function count(value: number): string {
 
 function one(value: number, singular: string, plural: string): string {
   return value === 1 ? singular : plural
+}
+
+// ---------------------------------------------------------------------------
+// Disputes: the deadline queue, the detail and the evidence
+// ---------------------------------------------------------------------------
+
+export type DisputeDeadlineState = "no_deadline" | "open" | "due_soon" | "overdue"
+
+export type DisputeQueueFilter = "all" | "needs_decision" | "due_soon" | "overdue"
+
+export type DisputeQueueCounts = {
+  all: number
+  needsDecision: number
+  dueSoon: number
+  overdue: number
+}
+
+export type DisputeQueue = Page<DisputeQueueRow> & { counts: DisputeQueueCounts }
+
+export type DisputeEvidenceItem = {
+  id: string
+  kind: string
+  body: string | null
+  contentType: string | null
+  sizeBytes: bigint | null
+  scanStatus: string
+  createdBy: string | null
+  createdAt: string | null
+}
+
+export type DisputeEvidenceLimits = {
+  maxItems: number
+  maxTotalBytes: bigint
+  maxFileBytes: bigint
+  maxNoteChars: number
+}
+
+export type DisputeDetail = {
+  id: string
+  orderId: string
+  orderNumber: string
+  amountKobo: bigint
+  currency: string
+  orderStatus: string
+  buyerEmail: string | null
+  maskedEmail: string
+  buyerName: string | null
+  productTitle: string | null
+  openedAt: string | null
+  dueAt: string | null
+  outcome: string
+  resolvedAt: string | null
+  note: string | null
+  providerResolution: string | null
+  providerResolvedAt: string | null
+  providerDisputeId: number | null
+  needsDecision: boolean
+  evidenceStatus: string
+  evidenceSubmittedAt: string | null
+  evidence: readonly DisputeEvidenceItem[]
+  limits: DisputeEvidenceLimits
+  paystackDisputeUrl: string | null
+}
+
+export type EvidenceFacts = {
+  orderNumber: string
+  amountKobo: bigint
+  currency: string
+  paidAt: string | null
+  productTitle: string
+  productType: string | null
+  entitlementCreatedAt: string | null
+  downloads: number
+  firstDownloadAt: string | null
+  lastDownloadAt: string | null
+  refunds: number
+  refundedKobo: bigint
+  refundPolicyVersion: string | null
+  buyerEmail: string | null
+  maskedEmail: string
+  buyerName: string | null
+  disputeId: string
+  disputeOpenedAt: string | null
+  dueAt: string | null
+}
+
+export function parseDisputeQueue(value: unknown): DisputeQueue {
+  const source = record(value)
+  const counts = record(source.counts)
+
+  return {
+    ...pageOf(value, parseDisputeQueueRow),
+    counts: {
+      all: toInteger(counts.all),
+      needsDecision: toInteger(counts.needs_decision),
+      dueSoon: toInteger(counts.due_soon),
+      overdue: toInteger(counts.overdue),
+    },
+  }
+}
+
+export function parseEvidenceItem(v: Record<string, unknown>): DisputeEvidenceItem | null {
+  const id = toText(v.id)
+
+  if (id === "") {
+    return null
+  }
+
+  return {
+    id,
+    kind: toText(v.kind),
+    body: toTextOrNull(v.body),
+    contentType: toTextOrNull(v.content_type),
+    sizeBytes: v.size_bytes === null || v.size_bytes === undefined ? null : toBigInt(v.size_bytes),
+    scanStatus: toText(v.scan_status) === "" ? "not_scanned" : toText(v.scan_status),
+    createdBy: toTextOrNull(v.created_by),
+    createdAt: toTextOrNull(v.created_at),
+  }
+}
+
+export function parseEvidenceLimits(v: Record<string, unknown>): DisputeEvidenceLimits {
+  return {
+    maxItems: toInteger(v.max_items, 10),
+    maxTotalBytes: toBigInt(v.max_total_bytes, BigInt(26214400)),
+    maxFileBytes: toBigInt(v.max_file_bytes, BigInt(10485760)),
+    maxNoteChars: toInteger(v.max_note_chars, 4000),
+  }
+}
+
+export function parseDisputeDetail(value: unknown): DisputeDetail | null {
+  const v = asRecord(value)
+
+  if (v === null) {
+    return null
+  }
+
+  const id = toText(v.id)
+
+  if (id === "") {
+    return null
+  }
+
+  const evidence: DisputeEvidenceItem[] = []
+
+  for (const raw of asArray(v.evidence)) {
+    const row = asRecord(raw)
+
+    if (row === null) continue
+
+    const parsed = parseEvidenceItem(row)
+
+    if (parsed !== null) {
+      evidence.push(parsed)
+    }
+  }
+
+  return {
+    id,
+    orderId: toText(v.order_id),
+    orderNumber: toText(v.order_number),
+    amountKobo: toBigInt(v.amount_kobo),
+    currency: toText(v.currency) === "" ? "NGN" : toText(v.currency),
+    orderStatus: toText(v.order_status),
+    buyerEmail: toTextOrNull(v.buyer_email),
+    maskedEmail: toText(v.masked_email),
+    buyerName: toTextOrNull(v.buyer_name),
+    productTitle: toTextOrNull(v.product_title),
+    openedAt: toTextOrNull(v.opened_at),
+    dueAt: toTextOrNull(v.due_at),
+    outcome: toText(v.outcome),
+    resolvedAt: toTextOrNull(v.resolved_at),
+    note: toTextOrNull(v.note),
+    providerResolution: toTextOrNull(v.provider_resolution),
+    providerResolvedAt: toTextOrNull(v.provider_resolved_at),
+    providerDisputeId: typeof v.provider_dispute_id === "number" ? v.provider_dispute_id : null,
+    needsDecision: toBoolean(v.needs_decision),
+    evidenceStatus: toText(v.evidence_status) === "" ? "none" : toText(v.evidence_status),
+    evidenceSubmittedAt: toTextOrNull(v.evidence_submitted_at),
+    evidence,
+    limits: parseEvidenceLimits(record(v.limits)),
+    paystackDisputeUrl: toTextOrNull(v.paystack_dispute_url),
+  }
+}
+
+export function parseEvidenceFacts(value: unknown): EvidenceFacts | null {
+  const v = asRecord(value)
+
+  if (v === null) {
+    return null
+  }
+
+  const orderNumber = toText(v.order_number)
+
+  if (orderNumber === "") {
+    return null
+  }
+
+  return {
+    orderNumber,
+    amountKobo: toBigInt(v.amount_kobo),
+    currency: toText(v.currency) === "" ? "NGN" : toText(v.currency),
+    paidAt: toTextOrNull(v.paid_at),
+    productTitle: toText(v.product_title),
+    productType: toTextOrNull(v.product_type),
+    entitlementCreatedAt: toTextOrNull(v.entitlement_created_at),
+    downloads: toInteger(v.downloads),
+    firstDownloadAt: toTextOrNull(v.first_download_at),
+    lastDownloadAt: toTextOrNull(v.last_download_at),
+    refunds: toInteger(v.refunds),
+    refundedKobo: toBigInt(v.refunded_kobo),
+    refundPolicyVersion: toTextOrNull(v.refund_policy_version),
+    buyerEmail: toTextOrNull(v.buyer_email),
+    maskedEmail: toText(v.masked_email),
+    buyerName: toTextOrNull(v.buyer_name),
+    disputeId: toText(v.dispute_id),
+    disputeOpenedAt: toTextOrNull(v.dispute_opened_at),
+    dueAt: toTextOrNull(v.due_at),
+  }
+}
+
+export type DisputeDeadlineTarget = {
+  disputeId: string
+  orderId: string
+  orderNumber: string
+  amountKobo: bigint
+  currency: string
+  openedAt: string | null
+  dueAt: string | null
+  evidenceStatus: string
+}
+
+export function parseDeadlineTargets(value: unknown): DisputeDeadlineTarget[] {
+  const source = record(value)
+  const targets: DisputeDeadlineTarget[] = []
+
+  for (const raw of asArray(source.items)) {
+    const v = asRecord(raw)
+
+    if (v === null) continue
+
+    const disputeId = toText(v.dispute_id)
+
+    if (disputeId === "") continue
+
+    targets.push({
+      disputeId,
+      orderId: toText(v.order_id),
+      orderNumber: toText(v.order_number),
+      amountKobo: toBigInt(v.amount_kobo),
+      currency: toText(v.currency) === "" ? "NGN" : toText(v.currency),
+      openedAt: toTextOrNull(v.opened_at),
+      dueAt: toTextOrNull(v.due_at),
+      evidenceStatus: toText(v.evidence_status) === "" ? "none" : toText(v.evidence_status),
+    })
+  }
+
+  return targets
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation items and the run overview
+// ---------------------------------------------------------------------------
+
+export type ReconciliationItemKind =
+  | "paid_at_paystack_not_here"
+  | "paid_here_absent_at_paystack"
+  | "amount_differs"
+  | "currency_differs"
+  | "duplicate_reference"
+  | "refund_not_at_paystack"
+  | "settlement_total"
+
+export type ReconciliationItemRow = {
+  id: string
+  runId: string
+  runDate: string
+  kind: string
+  reference: string
+  expectedKobo: bigint
+  actualKobo: bigint
+  status: string
+  note: string | null
+  resolvedAt: string | null
+  createdAt: string | null
+  orderId: string | null
+  orderNumber: string | null
+}
+
+export type ReconciliationRunSummary = {
+  id: string
+  runAt: string | null
+  runDate: string | null
+  diffKobo: bigint
+  transactionsChecked: number
+  mismatchesFound: number
+}
+
+export type ReconciliationOverview = {
+  latest: ReconciliationRunSummary | null
+  runs: readonly ReconciliationRunSummary[]
+  counts: { open: number; resolved: number }
+}
+
+export function parseReconciliationItemRow(v: Record<string, unknown>): ReconciliationItemRow | null {
+  const id = toText(v.id)
+
+  if (id === "") {
+    return null
+  }
+
+  return {
+    id,
+    runId: toText(v.run_id),
+    runDate: toText(v.run_date),
+    kind: toText(v.kind),
+    reference: toText(v.reference),
+    expectedKobo: toBigInt(v.expected_kobo),
+    actualKobo: toBigInt(v.actual_kobo),
+    status: toText(v.status) === "" ? "open" : toText(v.status),
+    note: toTextOrNull(v.note),
+    resolvedAt: toTextOrNull(v.resolved_at),
+    createdAt: toTextOrNull(v.created_at),
+    orderId: toTextOrNull(v.order_id),
+    orderNumber: toTextOrNull(v.order_number),
+  }
+}
+
+export function parseReconciliationItemPage(value: unknown): Page<ReconciliationItemRow> {
+  return pageOf(value, parseReconciliationItemRow)
+}
+
+export function parseReconciliationRunSummary(v: Record<string, unknown>): ReconciliationRunSummary | null {
+  const id = toText(v.id)
+
+  if (id === "") {
+    return null
+  }
+
+  return {
+    id,
+    runAt: toTextOrNull(v.run_at),
+    runDate: toTextOrNull(v.run_date),
+    diffKobo: toBigInt(v.diff_kobo),
+    transactionsChecked: toInteger(v.transactions_checked),
+    mismatchesFound: toInteger(v.mismatches_found),
+  }
+}
+
+export function parseReconciliationOverview(value: unknown): ReconciliationOverview {
+  const source = record(value)
+  const counts = record(source.counts)
+  const latest = asRecord(source.latest)
+  const runs: ReconciliationRunSummary[] = []
+
+  for (const raw of asArray(source.runs)) {
+    const row = asRecord(raw)
+
+    if (row === null) continue
+
+    const parsed = parseReconciliationRunSummary(row)
+
+    if (parsed !== null) {
+      runs.push(parsed)
+    }
+  }
+
+  return {
+    latest: latest === null ? null : parseReconciliationRunSummary(latest),
+    runs,
+    counts: { open: toInteger(counts.open), resolved: toInteger(counts.resolved) },
+  }
 }

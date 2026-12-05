@@ -31,6 +31,16 @@ import {
   type WithdrawalNoticeProps,
 } from "@/emails/templates/withdrawal-notice"
 import { VatReminder, vatReminderSubject, type VatReminderProps } from "@/emails/templates/vat-reminder"
+import {
+  DisputeDeadline,
+  disputeDeadlineSubject,
+  type DisputeDeadlineProps,
+} from "@/emails/templates/dispute-deadline"
+import {
+  ReconciliationAlert,
+  reconciliationAlertSubject,
+  type ReconciliationAlertProps,
+} from "@/emails/templates/reconciliation-alert"
 import { SystemTest, systemTestSubject, type SystemTestProps } from "@/emails/templates/system-test"
 import { EMAIL_LOGO_PATH } from "@/emails/components/email-layout"
 import { renderEmail } from "@/emails/render"
@@ -39,6 +49,7 @@ import type { BrandingUrls, RenderedEmail } from "@/emails/types"
 export type { BrandingUrls } from "@/emails/types"
 export type { StepUpPurpose } from "@/emails/templates/step-up-code"
 export type { VatReminderKind } from "@/emails/templates/vat-reminder"
+export type { DisputeDeadlineState } from "@/emails/templates/dispute-deadline"
 export type { WithdrawalNoticeStatus } from "@/emails/templates/withdrawal-notice"
 
 /** One rendered message: what sendEmail() posts to Brevo. */
@@ -141,6 +152,32 @@ export function vatReminderEmail(input: VatReminderInput): EmailContent {
   return {
     subject: vatReminderSubject(input),
     ...renderEmail(createElement(VatReminder, input)),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Staff: a dispute that needs evidence before a deadline
+// ---------------------------------------------------------------------------
+
+export type DisputeDeadlineInput = DisputeDeadlineProps
+
+export function disputeDeadlineEmail(input: DisputeDeadlineInput): EmailContent {
+  return {
+    subject: disputeDeadlineSubject(input),
+    ...renderEmail(createElement(DisputeDeadline, input)),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Staff: the daily reconciliation found something
+// ---------------------------------------------------------------------------
+
+export type ReconciliationAlertInput = ReconciliationAlertProps
+
+export function reconciliationAlertEmail(input: ReconciliationAlertInput): EmailContent {
+  return {
+    subject: reconciliationAlertSubject(input),
+    ...renderEmail(createElement(ReconciliationAlert, input)),
   }
 }
 

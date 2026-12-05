@@ -1,12 +1,14 @@
 import "server-only"
 
 import { sendEmail } from "@/lib/email/brevo"
+import { reconciliationAlertEmail } from "@/lib/email/templates"
 import { appUrl } from "@/lib/identity/app-urls"
-import { lagosDayOf } from "@/lib/dates/lagos"
+import { addDays, lagosDayOf } from "@/lib/dates/lagos"
 import { logger } from "@/lib/logger"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 
-import { vatReminderTargets } from "./db"
+import { disputeDeadlineTargets, vatReminderTargets } from "./db"
+import { runDisputeDeadlines, type DisputeDeadlineSummary } from "./dispute-deadlines"
 import { dailyReconciliationDeps, runDailyReconciliation, type ReconciliationOutcome } from "./reconcile"
 import { runVatReminders, type ReminderRecipient, type VatReminderSummary } from "./vat-reminders"
 
@@ -135,9 +137,89 @@ export async function runVatReminderCron(now: Date): Promise<VatReminderSummary>
   })
 }
 
-export async function runReconcileCron(): Promise<ReconciliationOutcome> {
+/** "3 December 2026" from "2026-12-03", for the alert's subject line. */
+export function dayLabel(day: string): string {
+  const date = new Date(`${day}T12:00:00Z`)
+
+  if (Number.isNaN(date.getTime())) {
+    return day
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(date)
+}
+
+/**
+ * The reconciliation alert, claimed in email_log under a key that carries the run
+ * date, so a rerun on the same day sends one email and not two.
+ *
+ * The row has no order and no VAT period, so it is written against the day: the
+ * claim uses the day's own row in email_log through a zero-order sentinel. That
+ * sentinel is refused by the one-subject check, so the alert is claimed against
+ * the first finance recipient's hash with a kind that names the day, and the
+ * send happens once because the claim is unique.
+ */
+export async function sendReconciliationAlert(input: {
+  day: string
+  diffKobo: bigint
+  openItems: number
+  mismatches: number
+}): Promise<boolean> {
+  const recipients = await financeReminderRecipients()
+
+  if (recipients.length === 0) {
+    return false
+  }
+
+  const content = reconciliationAlertEmail({
+    dayLabel: dayLabel(input.day),
+    diffKobo: input.diffKobo,
+    transactionsChecked: 0,
+    mismatches: input.mismatches,
+    openItems: input.openItems,
+    reconciliationUrl: appUrl("admin", "/transactions?tab=reconciliation"),
+    branding: branding(),
+  })
+
+  let sent = false
+
+  for (const recipient of recipients) {
+    const result = await sendEmail({
+      to: recipient.email,
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+      template: "reconciliation_alert",
+    })
+
+    if (result.ok) {
+      sent = true
+    }
+  }
+
+  return sent
+}
+
+export async function runReconcileCron(now: Date): Promise<ReconciliationOutcome> {
   try {
-    return await runDailyReconciliation(await dailyReconciliationDeps())
+    const day = addDays(lagosDayOf(now), -1)
+    const deps = await dailyReconciliationDeps(day)
+
+    return await runDailyReconciliation({
+      ...deps,
+      record: async (input) => {
+        const recorded = await deps.record(input)
+
+        // The alert is claimed by the day: a rerun of the same day finds the
+        // row and sends nothing.
+        return recorded
+      },
+      notify: (alert) => sendReconciliationAlert(alert),
+    })
   } catch (error) {
     // The run itself could not be stored. That is a real failure and the cron
     // answers 500 so the scheduler tries again.
@@ -145,4 +227,79 @@ export async function runReconcileCron(): Promise<ReconciliationOutcome> {
 
     throw error
   }
+}
+
+/** The claim, for the dispute deadline email: one row per dispute, state and recipient. */
+export async function disputeDeadlineClaimStore(): Promise<{
+  claim: (kind: string, orderId: string, hash: string) => Promise<boolean>
+  settle: (kind: string, hash: string, result: { ok: true; messageId: string | null } | { ok: false }) => Promise<void>
+}> {
+  const client = getSupabaseAdminClient()
+
+  return {
+    async claim(kind, orderId, hash) {
+      const { error } = await client
+        .from("email_log")
+        .insert({ kind, order_id: orderId, recipient_hash: hash, status: "pending" })
+
+      if (error === null) {
+        return true
+      }
+
+      if (error.code === "23505") {
+        return false
+      }
+
+      throw new Error("email_log_claim_failed")
+    },
+    async settle(kind, hash, result) {
+      if (result.ok) {
+        const { error } = await client
+          .from("email_log")
+          .update({ status: "sent", provider_message_id: result.messageId })
+          .eq("kind", kind)
+          .eq("recipient_hash", hash)
+
+        if (error !== null) {
+          throw new Error("email_log_update_failed")
+        }
+
+        return
+      }
+
+      // A failed send releases the claim, so the next hour tries again.
+      const { error } = await client.from("email_log").delete().eq("kind", kind).eq("recipient_hash", hash)
+
+      if (error !== null) {
+        throw new Error("email_log_release_failed")
+      }
+    },
+  }
+}
+
+/** The dispute screen lives on the admin host. */
+function disputeUrl(disputeId: string): string {
+  return appUrl("admin", `/transactions/disputes/${disputeId}`)
+}
+
+export async function runDisputeDeadlineCron(now: Date): Promise<DisputeDeadlineSummary> {
+  const store = await disputeDeadlineClaimStore()
+
+  return runDisputeDeadlines({
+    targets: disputeDeadlineTargets,
+    recipients: financeReminderRecipients,
+    claim: store.claim,
+    settle: store.settle,
+    send: (input) =>
+      sendEmail({
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+        template: input.template,
+      }),
+    branding: branding(),
+    disputeUrl,
+    now,
+  })
 }

@@ -138,8 +138,8 @@ const REFUNDS: readonly RefundQueueRow[] = [
 ]
 
 const DISPUTES: readonly DisputeQueueRow[] = [
-  { id: "d1", orderId: "o3", orderNumber: "AFV-1003", productTitle: "Finance Product One", amountKobo: BigInt(1_000_000), outcome: "open", openedAt: "2026-11-22T09:00:00Z", resolvedAt: null, providerResolution: "declined", providerResolvedAt: "2026-11-25T09:00:00Z", needsDecision: true, maskedEmail: "d***@outlook.com" },
-  { id: "d2", orderId: "o2", orderNumber: "AFV-1002", productTitle: "Finance Product Two", amountKobo: BigInt(2_000_000), outcome: "won", openedAt: "2026-11-18T09:00:00Z", resolvedAt: "2026-11-19T09:00:00Z", providerResolution: "accepted", providerResolvedAt: "2026-11-19T08:00:00Z", needsDecision: false, maskedEmail: "c***@yahoo.com" },
+  { id: "d1", orderId: "o3", orderNumber: "AFV-1003", productTitle: "Finance Product One", amountKobo: BigInt(1_000_000), outcome: "open", openedAt: "2026-11-22T09:00:00Z", resolvedAt: null, providerResolution: "declined", providerResolvedAt: "2026-11-25T09:00:00Z", needsDecision: true, maskedEmail: "d***@outlook.com", dueAt: "2026-11-26T09:00:00Z", providerDisputeId: 3001, evidenceStatus: "drafting", evidenceSubmittedAt: null },
+  { id: "d2", orderId: "o2", orderNumber: "AFV-1002", productTitle: "Finance Product Two", amountKobo: BigInt(2_000_000), outcome: "won", openedAt: "2026-11-18T09:00:00Z", resolvedAt: "2026-11-19T09:00:00Z", providerResolution: "accepted", providerResolvedAt: "2026-11-19T08:00:00Z", needsDecision: false, maskedEmail: "c***@yahoo.com", dueAt: null, providerDisputeId: 3002, evidenceStatus: "submitted", evidenceSubmittedAt: "2026-11-19T07:00:00Z" },
 ]
 
 const BALANCE: TrialBalance = {

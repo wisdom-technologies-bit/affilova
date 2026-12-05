@@ -4,6 +4,12 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 
 import {
   parseDailySeries,
+  parseDeadlineTargets,
+  parseDisputeDetail,
+  parseDisputeQueue,
+  parseEvidenceFacts,
+  parseReconciliationItemPage,
+  parseReconciliationOverview,
   parseDisputePage,
   parseLedgerPage,
   parseOrderDetail,
@@ -17,12 +23,18 @@ import {
   parseVatPeriods,
   parseVatReminderTarget,
   type DailyPoint,
+  type DisputeDeadlineTarget,
+  type DisputeDetail,
+  type DisputeQueue,
   type DisputeQueueRow,
+  type EvidenceFacts,
   type LedgerPage,
   type OrderDetail,
   type OrderRow,
   type Overview,
   type Page,
+  type ReconciliationItemRow,
+  type ReconciliationOverview,
   type ReconciliationRun,
   type RefundQueueRow,
   type TrialBalance,
@@ -212,4 +224,248 @@ export async function recordReconciliationRun(
   const raw = row.diff_kobo
 
   return { diffKobo: typeof raw === "string" ? BigInt(raw) : BigInt(typeof raw === "number" ? Math.trunc(raw) : 0) }
+}
+
+// ---------------------------------------------------------------------------
+// Disputes: the deadline queue, the detail, the evidence
+// ---------------------------------------------------------------------------
+
+export async function adminDisputeQueue(
+  actor: string,
+  query: { filter: string; limit: number; cursor: unknown },
+): Promise<DisputeQueue> {
+  return parseDisputeQueue(
+    await call("admin_dispute_queue", {
+      p_actor: actor,
+      p_filter: query.filter,
+      p_limit: query.limit,
+      p_cursor: query.cursor,
+    }),
+  )
+}
+
+export async function adminDisputeDetail(actor: string, disputeId: string): Promise<DisputeDetail | null> {
+  return parseDisputeDetail(await call("admin_dispute_detail", { p_actor: actor, p_dispute: disputeId }))
+}
+
+export async function disputeEvidenceFacts(actor: string, disputeId: string): Promise<EvidenceFacts | null> {
+  return parseEvidenceFacts(await call("dispute_evidence_facts", { p_actor: actor, p_dispute: disputeId }))
+}
+
+export async function addDisputeEvidence(input: {
+  actor: string
+  disputeId: string
+  kind: "note" | "file" | "summary"
+  body: string | null
+  storageKey?: string | null
+  contentType?: string | null
+  sizeBytes?: bigint | null
+  contentHash?: string | null
+}): Promise<{ id: string; scanStatus: string; items: number }> {
+  const data = await call("add_dispute_evidence", {
+    p_actor: input.actor,
+    p_dispute: input.disputeId,
+    p_kind: input.kind,
+    p_body: input.body,
+    p_storage_key: input.storageKey ?? null,
+    p_content_type: input.contentType ?? null,
+    p_size_bytes: input.sizeBytes === undefined || input.sizeBytes === null ? null : input.sizeBytes.toString(),
+    p_content_hash: input.contentHash ?? null,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return {
+    id: typeof row.id === "string" ? row.id : "",
+    scanStatus: typeof row.scan_status === "string" ? row.scan_status : "clean",
+    items: typeof row.items === "number" ? row.items : 0,
+  }
+}
+
+export async function removeDisputeEvidence(
+  actor: string,
+  evidenceId: string,
+): Promise<{ storageKey: string | null; items: number }> {
+  const data = await call("remove_dispute_evidence", { p_actor: actor, p_evidence: evidenceId })
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return {
+    storageKey: typeof row.storage_key === "string" ? row.storage_key : null,
+    items: typeof row.items === "number" ? row.items : 0,
+  }
+}
+
+export async function setDisputeEvidenceStatus(
+  actor: string,
+  disputeId: string,
+  status: "drafting" | "submitted" | "not_required",
+): Promise<{ status: string; submittedAt: string | null; changed: boolean }> {
+  const data = await call("set_dispute_evidence_status", {
+    p_actor: actor,
+    p_dispute: disputeId,
+    p_status: status,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return {
+    status: typeof row.status === "string" ? row.status : status,
+    submittedAt: typeof row.evidence_submitted_at === "string" ? row.evidence_submitted_at : null,
+    changed: row.changed === true,
+  }
+}
+
+/** The service-role-only deadline lookup. No actor: the cron is the caller. */
+export async function disputeDeadlineTargets(): Promise<DisputeDeadlineTarget[]> {
+  return parseDeadlineTargets(await call("dispute_deadline_targets", {}))
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation: the items and the overview
+// ---------------------------------------------------------------------------
+
+export async function adminReconciliationItems(
+  actor: string,
+  query: { status: string | null; kind: string | null; limit: number; cursor: unknown },
+): Promise<Page<ReconciliationItemRow>> {
+  return parseReconciliationItemPage(
+    await call("admin_reconciliation_items", {
+      p_actor: actor,
+      p_status: query.status,
+      p_kind: query.kind,
+      p_limit: query.limit,
+      p_cursor: query.cursor,
+    }),
+  )
+}
+
+export async function adminReconciliationOverview(
+  actor: string,
+  limit: number,
+): Promise<ReconciliationOverview> {
+  return parseReconciliationOverview(await call("admin_reconciliation_overview", { p_actor: actor, p_limit: limit }))
+}
+
+export async function resolveReconciliationItem(
+  actor: string,
+  itemId: bigint,
+  note: string,
+): Promise<{ status: string }> {
+  const data = await call("resolve_reconciliation_item", {
+    p_actor: actor,
+    p_item: itemId.toString(),
+    p_note: note,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return { status: typeof row.status === "string" ? row.status : "resolved" }
+}
+
+/** Our paid orders for one Lagos day, as the classifier needs them. */
+export async function reconciliationOrders(day: string): Promise<
+  { reference: string; status: string; amountKobo: bigint; currency: string; paidAt: string | null }[]
+> {
+  const from = new Date(`${day}T00:00:00+01:00`)
+  const to = new Date(from.getTime() + 24 * 60 * 60 * 1000)
+
+  const { data, error } = await getSupabaseAdminClient()
+    .from("orders")
+    .select("paystack_reference, status, total_kobo, currency, paid_at")
+    .gte("paid_at", from.toISOString())
+    .lt("paid_at", to.toISOString())
+
+  if (error !== null) {
+    throw new Error("reconciliation_orders_failed")
+  }
+
+  const rows: { reference: string; status: string; amountKobo: bigint; currency: string; paidAt: string | null }[] = []
+
+  for (const raw of (data ?? []) as unknown[]) {
+    if (typeof raw !== "object" || raw === null) continue
+
+    const row = raw as Record<string, unknown>
+
+    if (typeof row.paystack_reference !== "string") continue
+
+    rows.push({
+      reference: row.paystack_reference,
+      status: typeof row.status === "string" ? row.status : "",
+      amountKobo: typeof row.total_kobo === "string" ? BigInt(row.total_kobo) : BigInt(0),
+      currency: typeof row.currency === "string" ? row.currency : "NGN",
+      paidAt: typeof row.paid_at === "string" ? row.paid_at : null,
+    })
+  }
+
+  return rows
+}
+
+/** The refunds we recorded that day, keyed by the reference we sent Paystack. */
+export async function reconciliationRefunds(
+  day: string,
+): Promise<{ reference: string; orderReference: string; amountKobo: bigint }[]> {
+  const from = new Date(`${day}T00:00:00+01:00`)
+  const to = new Date(from.getTime() + 24 * 60 * 60 * 1000)
+
+  const { data, error } = await getSupabaseAdminClient()
+    .from("refund_requests")
+    .select("provider_reference, orders(paystack_reference, total_kobo)")
+    .not("provider_reference", "is", null)
+    .gte("created_at", from.toISOString())
+    .lt("created_at", to.toISOString())
+
+  if (error !== null) {
+    throw new Error("reconciliation_refunds_failed")
+  }
+
+  const rows: { reference: string; orderReference: string; amountKobo: bigint }[] = []
+
+  for (const raw of (data ?? []) as unknown[]) {
+    if (typeof raw !== "object" || raw === null) continue
+
+    const row = raw as Record<string, unknown>
+    const order = Array.isArray(row.orders) ? row.orders[0] : row.orders
+
+    if (typeof row.provider_reference !== "string" || typeof order !== "object" || order === null) {
+      continue
+    }
+
+    const record = order as Record<string, unknown>
+
+    rows.push({
+      reference: row.provider_reference,
+      orderReference: typeof record.paystack_reference === "string" ? record.paystack_reference : "",
+      amountKobo: typeof record.total_kobo === "string" ? BigInt(record.total_kobo) : BigInt(0),
+    })
+  }
+
+  return rows
+}
+
+/** Store the whole run: the balance, the counts and every mismatch, once a day. */
+export async function recordDailyReconciliation(input: {
+  providerBalanceKobo: bigint
+  day: { day: string; transactionsChecked: number; items: readonly { kind: string; reference: string; expectedKobo: bigint; actualKobo: bigint }[] } | null
+}): Promise<{ diffKobo: bigint; openItems: number }> {
+  const items = (input.day?.items ?? []).map((item) => ({
+    kind: item.kind,
+    reference: item.reference,
+    expected_kobo: item.expectedKobo.toString(),
+    actual_kobo: item.actualKobo.toString(),
+  }))
+
+  const data = await call("record_daily_reconciliation", {
+    p_provider_balance_kobo: input.providerBalanceKobo.toString(),
+    p_run_date: input.day?.day ?? new Date().toISOString().slice(0, 10),
+    p_transactions_checked: input.day?.transactionsChecked ?? 0,
+    p_mismatches_found: input.day?.items.length ?? 0,
+    p_items: items,
+  })
+
+  const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  return {
+    diffKobo: typeof row.diff_kobo === "string" ? BigInt(row.diff_kobo) : BigInt(0),
+    openItems: typeof row.items_open === "number" ? row.items_open : 0,
+  }
 }

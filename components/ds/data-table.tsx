@@ -85,6 +85,13 @@ export interface DataTableProps<Row> {
   loadMore?: { href: string; label?: string }
   /** Sticks the header 64px down, under the app shell's topbar. */
   stickyHeader?: boolean
+  /**
+   * Scrolls the table sideways when it is wider than the window, instead of
+   * letting it push the page. A scroll container cannot also stick to the page,
+   * so this turns `stickyHeader` off; use it only for a table that would
+   * otherwise overflow.
+   */
+  scrollX?: boolean
   className?: string
 }
 
@@ -112,6 +119,7 @@ export function DataTable<Row>({
   sort,
   loadMore,
   stickyHeader = true,
+  scrollX = false,
   className,
 }: DataTableProps<Row>) {
   const cardColumns = columns.filter((column) => column.card !== false)
@@ -130,8 +138,14 @@ export function DataTable<Row>({
 
   return (
     <div className={className}>
-      {/* The table, from md up. */}
-      <div className="hidden md:block">
+      {/* The table, from md up.
+          A table with more columns than the window can hold is scrolled
+          sideways rather than clipped: every column stays reachable at 1024 and
+          768, which is where the finance tables overflow. The wrapper is a
+          scroll container, so the header cannot also stick to the page while it
+          is on; that is the trade, and it is stated here rather than discovered
+          later. */}
+      <div className={cn("hidden md:block", scrollX ? "relative overflow-x-auto" : undefined)}>
         <table className="w-full border-collapse text-dense">
           <caption className="sr-only">{caption}</caption>
 
@@ -150,7 +164,7 @@ export function DataTable<Row>({
                     className={cn(
                       "whitespace-nowrap bg-surface-subtle px-3 py-2 text-left font-medium text-text-muted",
                       column.align === "end" ? "text-right" : undefined,
-                      stickyHeader ? "sticky top-16 z-10" : undefined,
+                      stickyHeader && !scrollX ? "sticky top-16 z-10" : undefined,
                     )}
                   >
                     {column.hideHeader ? (

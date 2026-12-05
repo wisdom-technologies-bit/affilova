@@ -81,7 +81,7 @@ export function DailyChart({ points }: { points: readonly DailyPoint[] }) {
       <figcaption className="sr-only">
         {`Gross sales per day from ${points[0]?.day ?? ""} to ${points[points.length - 1]?.day ?? ""}. Total ${formatNaira(total)}. Busiest day ${formatNaira(busiest)}.`}
       </figcaption>
-      <div className="flex h-40 items-end gap-1 overflow-x-auto" aria-hidden="true">
+      <div className="relative flex h-40 items-end gap-1 overflow-x-auto" aria-hidden="true">
         {points.map((point) => {
           const height = busiest === BigInt(0) ? 0 : Number((point.gmvKobo * BigInt(100)) / busiest)
 
@@ -102,7 +102,7 @@ export function DailyChart({ points }: { points: readonly DailyPoint[] }) {
 /** The same days as a table, so no number is only a picture. */
 export function DailyTable({ points }: { points: readonly DailyPoint[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[32rem] border-collapse text-dense">
         <caption className="sr-only">Gross sales, orders, refunds and platform revenue per Lagos day.</caption>
         <thead>

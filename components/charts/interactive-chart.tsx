@@ -3,7 +3,7 @@
 import { useId, useState } from "react"
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react"
 
-import { axisTicks, slotPlot, type Axis } from "@/components/affiliate/chart-geometry"
+import { axisTicks, signedAxisTicks, slotPlot, type Axis } from "@/components/affiliate/chart-geometry"
 import { monotonePath } from "@/components/charts/derive"
 import { formatCount } from "@/lib/affiliate/definitions"
 import { formatLagosDate } from "@/lib/catalog/format"
@@ -74,6 +74,15 @@ export interface InteractiveChartProps {
    * "9 orders". Written by the caller, which knows the unit.
    */
   peakText?: string
+  /**
+   * The value the bars start from, and the line the axis labels as zero. Omit
+   * for the usual chart that starts at nothing. Pass it for a series that can go
+   * negative, such as a reconciliation difference: the axis then runs below zero
+   * and a bar points up or down from this line.
+   */
+  baseline?: number
+  /** What the zero line means, in two or three words: "No difference". */
+  baselineLabel?: string
 }
 
 const HINT = "Use the left and right arrow keys to read each day. Home and end jump to the ends. Escape clears the reading."
@@ -97,6 +106,8 @@ function day(value: string): string {
 interface BarBlock {
   left: number
   width: number
+  /** How far up the box the bar starts, as a percentage from the bottom. */
+  bottom: number
   height: number
 }
 
@@ -107,19 +118,29 @@ interface BarBlock {
  * marker sit in the same place. The gap is a third of the slot, which is what
  * leaves room for a rounded top without the bars reading as one block.
  */
-function barBlocks(values: readonly number[], axis: Axis): BarBlock[] {
+function barBlocks(values: readonly number[], axis: Axis, bottom: number): BarBlock[] {
   if (values.length === 0) {
     return []
   }
 
   const slot = 100 / values.length
   const width = slot * 0.62
+  const range = axis.top - bottom
 
-  return values.map((value, index) => ({
-    left: index * slot + (slot - width) / 2,
-    width,
-    height: Math.max(0, Math.min(100, (value / axis.top) * 100)),
-  }))
+  const place = (value: number): number =>
+    range <= 0 ? 0 : Math.max(0, Math.min(100, ((value - bottom) / range) * 100))
+
+  return values.map((value, index) => {
+    const start = place(bottom)
+    const end = place(value)
+
+    return {
+      left: index * slot + (slot - width) / 2,
+      width,
+      bottom: Math.min(start, end),
+      height: Math.abs(end - start),
+    }
+  })
 }
 
 export function InteractiveChart({
@@ -132,6 +153,8 @@ export function InteractiveChart({
   initialIndex = null,
   emphasizeIndex,
   peakText,
+  baseline = 0,
+  baselineLabel,
 }: InteractiveChartProps) {
   const [active, setActive] = useState<number | null>(initialIndex)
   const hintId = useId()
@@ -153,9 +176,26 @@ export function InteractiveChart({
     (best, values) => values.reduce((inner, value) => Math.max(inner, value), best),
     0,
   )
-  const axis = axisTicks(largest, { integer: kind === "count" })
-  const plots = plotted.map((values) => slotPlot(values, axis.top))
-  const bars = variant === "bars" && plotted[0] !== undefined ? barBlocks(plotted[0], axis) : []
+  const lowest = plotted.reduce(
+    (best, values) => values.reduce((inner, value) => Math.min(inner, value), best),
+    0,
+  )
+  // A series that goes below zero gets an axis that does: the zero line sits
+  // inside the plot and every bar points away from it. A series that never goes
+  // below zero gets the axis it always had.
+  const signed = lowest < 0
+  const axis: Axis & { bottom: number } = signed
+    ? signedAxisTicks(Math.max(Math.abs(lowest), largest))
+    : { ...axisTicks(largest, { integer: kind === "count" }), bottom: 0 }
+  const plots = plotted.map((values) => slotPlot(values, axis.top, 100, 100, axis.bottom))
+  const bars =
+    variant === "bars" && plotted[0] !== undefined ? barBlocks(plotted[0], axis, baseline) : []
+
+  /** A value's place in the box, as a percentage from the top. */
+  const topPercent = (value: number): number =>
+    axis.top - axis.bottom <= 0
+      ? 100
+      : 100 - ((value - axis.bottom) / (axis.top - axis.bottom)) * 100
 
   const rows = [...series, ...detail]
   const current = active === null ? null : Math.min(Math.max(active, 0), count - 1)
@@ -201,7 +241,7 @@ export function InteractiveChart({
             <span
               key={tick}
               className="tabular absolute right-0 -translate-y-1/2 text-caption text-text-subtle"
-              style={{ top: `${100 - (tick / axis.top) * 100}%` }}
+              style={{ top: `${topPercent(tick)}%` }}
             >
               {formatTick(kind, tick)}
             </span>
@@ -268,14 +308,14 @@ export function InteractiveChart({
             </defs>
 
             {axis.ticks
-              .filter((tick) => tick > 0)
+              .filter((tick) => tick !== 0)
               .map((tick) => (
                 <line
                   key={tick}
                   x1={0}
                   x2={100}
-                  y1={100 - (tick / axis.top) * 100}
-                  y2={100 - (tick / axis.top) * 100}
+                  y1={topPercent(tick)}
+                  y2={topPercent(tick)}
                   className="stroke-border"
                   strokeWidth={1}
                   strokeDasharray="2 3"
@@ -283,11 +323,12 @@ export function InteractiveChart({
                 />
               ))}
 
+            {/* The line the values are read against, labelled in words. */}
             <line
               x1={0}
               x2={100}
-              y1={100}
-              y2={100}
+              y1={topPercent(baseline)}
+              y2={topPercent(baseline)}
               className="stroke-border-strong"
               strokeWidth={1}
               vectorEffect="non-scaling-stroke"
@@ -329,6 +370,17 @@ export function InteractiveChart({
             )}
           </svg>
 
+          {/* The zero line's own words, so a bar's direction is never a guess. */}
+          {baselineLabel === undefined ? null : (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-1 -translate-y-1/2 rounded-sm bg-background/90 px-1 text-caption text-text-subtle"
+              style={{ top: `${topPercent(baseline)}%` }}
+            >
+              {baselineLabel}
+            </span>
+          )}
+
           {variant === "bars" ? (
             <div aria-hidden="true" className="absolute inset-0">
               {bars.map((bar, index) => {
@@ -338,7 +390,7 @@ export function InteractiveChart({
                   <span
                     key={days[index]}
                     className={cn(
-                      "bar-grow absolute bottom-0 rounded-t-[3px]",
+                      "bar-grow absolute rounded-t-[3px]",
                       // The peak bar is the dark brand colour under a hatch; the
                       // rest carry the bar gradient token. Neither changes a
                       // height: the accent is emphasis, not exaggeration.
@@ -348,6 +400,7 @@ export function InteractiveChart({
                       {
                         left: `${bar.left}%`,
                         width: `${bar.width}%`,
+                        bottom: `${bar.bottom}%`,
                         height: `${bar.height}%`,
                         "--bar-index": index,
                       } as CSSProperties
@@ -421,7 +474,7 @@ export function InteractiveChart({
                     className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background"
                     style={{
                       left: `${center}%`,
-                      top: `${100 - (value / axis.top) * 100}%`,
+                      top: `${topPercent(value)}%`,
                       backgroundColor: palette.hex,
                     }}
                   />

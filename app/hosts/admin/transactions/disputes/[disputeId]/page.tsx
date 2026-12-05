@@ -90,6 +90,7 @@ export default async function AdminDisputePage({
         facts={facts.data}
         canDecide={can(roles, "disputes:manage")}
         now={new Date().toISOString()}
+        viewerId={user.id}
       />
     </>
   )

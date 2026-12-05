@@ -15,17 +15,18 @@ import {
   addDisputeEvidenceAction,
   getDisputeDetailAction,
   listDisputeQueueAction,
-  removeDisputeEvidenceAction,
   sendDisputeEvidenceAction,
   setDisputeEvidenceStatusAction,
 } from "@/lib/admin/dispute-actions"
 import { decideDisputeAction } from "@/lib/admin/finance-actions"
-import type { DisputeDetail, DisputeEvidenceItem, DisputeQueue, DisputeQueueRow, EvidenceFacts } from "@/lib/admin/screen-types"
+import type { DisputeDetail, DisputeQueue, DisputeQueueRow, EvidenceFacts } from "@/lib/admin/screen-types"
+import { ArrowSquareOut } from "@/components/ds/icons"
 import { formatLagosDate, formatLagosDateTime } from "@/lib/catalog/format"
 import { formatNaira } from "@/lib/catalog/money"
 import { deadlineTone, deadlineWords, disputeDeadline } from "@/lib/disputes/deadline"
 import { buildEvidenceSummary } from "@/lib/disputes/evidence-summary"
 
+import { EvidencePanel } from "./evidence-panel"
 import {
   AlertLine,
   BUTTON_DANGER,
@@ -328,12 +329,21 @@ export function DisputeDetailView({
   initialError = null,
   canDecide,
   now,
+  viewerId = "",
+  initialRemoveTarget = null,
 }: {
   detail: DisputeDetail
   facts: EvidenceFacts
   initialError?: string | null
   canDecide: boolean
   now: string
+  /** The signed-in staff member's id, so a row can say "Added by you". */
+  viewerId?: string
+  /**
+   * The evidence id whose remove dialog is open on first paint. Used by the
+   * review pages, which have no script to click a button with.
+   */
+  initialRemoveTarget?: string | null
 }) {
   const router = useRouter()
   const [detail, setDetail] = useState<DisputeDetail>(initialDetail)
@@ -343,7 +353,6 @@ export function DisputeDetailView({
   const [busy, setBusy] = useState(false)
   const [includeEmail, setIncludeEmail] = useState(false)
   const [phone, setPhone] = useState("")
-  const [removeTarget, setRemoveTarget] = useState<DisputeEvidenceItem | null>(null)
   const [decision, setDecision] = useState<"won" | "lost" | null>(null)
   const [decisionNote, setDecisionNote] = useState("")
 
@@ -393,28 +402,6 @@ export function DisputeDetailView({
 
     setNote("")
     setNotice("The note is saved on the dispute.")
-    await refresh()
-    router.refresh()
-  }
-
-  async function removeItem(): Promise<void> {
-    if (removeTarget === null) {
-      return
-    }
-
-    setBusy(true)
-
-    const result = await removeDisputeEvidenceAction({ evidenceId: removeTarget.id })
-
-    setBusy(false)
-    setRemoveTarget(null)
-
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-
-    setNotice("The item was removed. The audit trail keeps who removed it and when.")
     await refresh()
     router.refresh()
   }
@@ -510,7 +497,7 @@ export function DisputeDetailView({
           <DetailRow label="Order">
             <Link
               href={`/transactions/orders/${detail.orderId}`}
-              className="font-medium text-brand-600 underline underline-offset-2"
+              className="-mx-1 -my-3 inline-flex min-h-11 min-w-11 items-center px-1 font-medium text-brand-600 underline underline-offset-2"
             >
               {detail.orderNumber}
             </Link>
@@ -531,11 +518,12 @@ export function DisputeDetailView({
             <DetailRow label="On Paystack">
               <a
                 href={detail.paystackDisputeUrl}
-                className="underline underline-offset-2"
+                className="-my-2 inline-flex min-h-11 items-center gap-1 text-left underline underline-offset-2"
                 rel="noreferrer noopener"
                 target="_blank"
               >
                 Open dispute {detail.providerDisputeId} in the Paystack dashboard
+                <ArrowSquareOut size="sm" aria-hidden="true" />
               </a>
             </DetailRow>
           )}
@@ -560,38 +548,15 @@ export function DisputeDetailView({
         title="Evidence"
         description="What we collected for this dispute. Ten items and 25 MB in total, per dispute."
       >
-        {detail.evidence.length === 0 ? (
-          <EmptyBlock
-            title="Nothing collected yet"
-            hint="A note about the order, or the generated summary, is usually enough."
-          />
-        ) : (
-          <ul className="space-y-2">
-            {detail.evidence.map((item) => (
-              <li key={item.id} className="rounded-md border border-border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-dense font-medium text-foreground">
-                    {item.kind === "note" ? "Note" : item.kind === "file" ? "File" : "Summary"}
-                  </span>
-                  <StatusTag tone={scanTone(item.scanStatus)}>{scanWords(item.scanStatus)}</StatusTag>
-                </div>
-                {item.body === null ? null : (
-                  <p className="mt-2 whitespace-pre-wrap text-dense text-text-muted">{item.body}</p>
-                )}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-dense text-text-muted">
-                    {item.createdAt === null ? "No time recorded" : formatLagosDateTime(item.createdAt)}
-                  </span>
-                  {canEditEvidence ? (
-                    <button type="button" className={BUTTON_SECONDARY} onClick={() => setRemoveTarget(item)}>
-                      Remove
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <EvidencePanel
+          disputeId={detail.id}
+          items={detail.evidence}
+          limits={detail.limits}
+          viewerId={viewerId}
+          locked={!canEditEvidence}
+          now={now}
+          onChanged={refresh}
+        />
 
         {canEditEvidence ? (
           <div className="mt-4 space-y-2">
@@ -621,11 +586,6 @@ export function DisputeDetailView({
           </div>
         ) : null}
 
-        <p className="mt-4 text-dense text-text-muted">
-          File evidence is not switched on yet: the private bucket and the scanner are wired to
-          product files, and reusing them for a dispute is a change this pass did not make. A note
-          and the generated summary are what can be sent today.
-        </p>
       </Section>
 
       <Section
@@ -747,26 +707,6 @@ export function DisputeDetailView({
           </p>
         )}
       </Section>
-
-      <Dialog open={removeTarget !== null} onOpenChange={(open) => (open ? undefined : setRemoveTarget(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remove this item?</DialogTitle>
-            <DialogDescription>
-              It leaves the dispute and the audit trail records who removed it. Nothing that was
-              already sent to Paystack is affected.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={BUTTON_DANGER} onClick={() => void removeItem()} disabled={busy}>
-              {busy ? "Removing" : "Remove it"}
-            </button>
-            <button type="button" className={BUTTON_SECONDARY} onClick={() => setRemoveTarget(null)} disabled={busy}>
-              Keep it
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={decision !== null} onOpenChange={(open) => (open ? undefined : setDecision(null))}>
         <DialogContent>

@@ -36,12 +36,18 @@ export function DataTable<T>({
   rows,
   rowKey,
   emptyMessage,
+  emptyHint,
+  scrollX = false,
 }: {
   caption: string
   columns: readonly Column<T>[]
   rows: readonly T[]
   rowKey: (row: T) => string
   emptyMessage: string
+  /** A sentence under the empty title, so an empty table is not a bare box. */
+  emptyHint?: string
+  /** Scroll sideways rather than push the page, for a table with many columns. */
+  scrollX?: boolean
 }) {
   return (
     <DsDataTable
@@ -49,8 +55,9 @@ export function DataTable<T>({
       columns={columns}
       rows={rows}
       rowKey={rowKey}
-      empty={{ title: emptyMessage }}
+      empty={emptyHint === undefined ? { title: emptyMessage } : { title: emptyMessage, description: emptyHint }}
       className={TABLE_SKIN}
+      scrollX={scrollX}
     />
   )
 }

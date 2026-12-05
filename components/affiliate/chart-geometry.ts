@@ -299,15 +299,51 @@ export function slotPlot(
   max: number,
   width = 100,
   height = 100,
+  min = 0,
 ): Plotted[] {
   if (values.length === 0) {
     return []
   }
 
   const slot = width / values.length
+  const range = max - min
 
   return values.map((value, index) => ({
     x: index * slot + slot / 2,
-    y: height - (value / max) * height,
+    y: range <= 0 ? height : height - ((value - min) / range) * height,
   }))
+}
+
+/**
+ * A y axis that runs below zero, for a series that can be negative.
+ *
+ * A reconciliation difference is signed: a run can find more money at Paystack
+ * than in the ledger, or less. The axis is symmetric around zero, so the zero
+ * line sits in the middle and a bar's direction is the sign of its value. Zero
+ * is always a tick, because it is the line a person reads the chart against.
+ */
+export interface SignedAxis extends Axis {
+  /** The value at the bottom gridline. Negative, or zero for an unsigned axis. */
+  bottom: number
+}
+
+export function signedAxisTicks(largest: number, options: { target?: number } = {}): SignedAxis {
+  const magnitude = Math.abs(largest)
+  // The top is a round number above the largest value; the axis is then split
+  // into two steps either side of zero, which is five labels in all: enough to
+  // read a value, few enough to stay legible at 390px.
+  const half = axisTicks(magnitude, { target: options.target ?? 2, integer: false })
+  const top = half.top > 0 ? half.top : 1
+  const step = top / 2
+  const ticks: number[] = []
+
+  for (const value of [-top, -step, 0, step, top]) {
+    const rounded = Number(value.toFixed(6))
+
+    if (!ticks.includes(rounded)) {
+      ticks.push(rounded)
+    }
+  }
+
+  return { top, bottom: -top, ticks }
 }

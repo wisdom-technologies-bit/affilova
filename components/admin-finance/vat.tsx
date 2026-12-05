@@ -374,7 +374,7 @@ export function VatDetailView({
         {detail.lines.rows.length === 0 ? (
           <EmptyBlock title="No VAT was charged in this month" />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[36rem] border-collapse text-dense">
               <caption className="sr-only">Tax lines for the month</caption>
               <thead>

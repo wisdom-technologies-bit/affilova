@@ -149,7 +149,16 @@ else
 fi
 
 step "The migration applied twice"
+# Re-applying this file alone would leave the schema half way: a later migration
+# (20261205000100) replaces add_dispute_evidence with a wider signature, and this
+# file's own CREATE OR REPLACE would bring the narrower one back. So the chain is
+# replayed in order, which is what "applied twice" means for a database.
 if run_file "$MIGRATION" >/dev/null 2>&1; then pass "second run succeeds"; else fail "second run succeeds"; fi
+for later in "$ROOT"/supabase/migrations/*.sql; do
+  if [ "$later" \> "$MIGRATION" ]; then
+    run_file "$later" >/dev/null 2>&1 || fail "a later migration re-applies" "$(basename "$later")"
+  fi
+done
 again=$(q "select count(*) from public.app_migrations where version = '20261204000100'")
 assert_equal "one app_migrations row" "1" "$again"
 
@@ -296,16 +305,31 @@ select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'note', repeat('a', 4
 SQL
 
 assert_error "a file with a type we do not accept is refused" "invalid_content_type" <<SQL
-select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'k', 'application/zip', 100, null);
+select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'k', 'application/zip', 100, null, 'one.zip');
 SQL
 
 assert_error "a file over ten megabytes is refused" "invalid_size" <<SQL
-select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'k', 'application/pdf', 10485761, null);
+select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'k', 'application/pdf', 10485761, null, 'one.pdf');
 SQL
 
-assert_value "a file is queued for the scanner, not clean" "queued" <<SQL
-select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'disputes/one.pdf', 'application/pdf', 2048, repeat('a', 64)) ->> 'scan_status';
+assert_error "a file with no name is refused" "invalid_name" <<SQL
+select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'k', 'application/pdf', 100, null);
 SQL
+
+assert_value "a file waits for its bytes: not_scanned, not clean" "not_scanned" <<SQL
+select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'disputes/one.pdf', 'application/pdf', 2048, repeat('a', 64), 'one.pdf') ->> 'scan_status';
+SQL
+
+assert_value "and it is reserved as pending, not yet an item" "pending" <<SQL
+select public.add_dispute_evidence('$ADMIN', '$D_OVERDUE', 'file', null, 'disputes/two.pdf', 'application/pdf', 1024, null, 'two.pdf') ->> 'status';
+SQL
+
+# The bytes arrive for both, so both become items: this harness is about the
+# caps and the list, and a pending reservation is deliberately not listed. The
+# upload states themselves are proved in dispute_evidence_scanning_test.sh.
+for reserved in $(q "select id from public.dispute_evidence where dispute_id = '$D_OVERDUE' and status = 'pending'"); do
+  q "select public.confirm_dispute_evidence_upload('$ADMIN', '$reserved', (select size_bytes from public.dispute_evidence where id = '$reserved'));" >/dev/null
+done
 
 assert_value "a note is clean on arrival" "clean" <<SQL
 select public.add_dispute_evidence('$FINANCE', '$D_OVERDUE', 'summary', 'Dispute evidence summary', null, null, null, null) ->> 'scan_status';
@@ -326,15 +350,15 @@ SQL
 
 # The total cap is separate from the count cap: a second dispute is filled with
 # files that add up past 25 MB without reaching ten items.
-q "select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'a', 'application/pdf', 10485760, null);" >/dev/null
-q "select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'b', 'application/pdf', 10485760, null);" >/dev/null
+q "select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'a', 'application/pdf', 10485760, null, 'a.pdf');" >/dev/null
+q "select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'b', 'application/pdf', 10485760, null, 'b.pdf');" >/dev/null
 
 assert_error "one kobo over the twenty-five megabyte total is refused" "total_too_large" <<SQL
-select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'c', 'application/pdf', 5242881, null);
+select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'c', 'application/pdf', 5242881, null, 'c.pdf');
 SQL
 
 assert_value "the rest of the allowance is accepted" "3" <<SQL
-select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'c', 'application/pdf', 4194304, null) ->> 'items';
+select public.add_dispute_evidence('$ADMIN', '$D_NODUE', 'file', null, 'c', 'application/pdf', 4194304, null, 'c.pdf') ->> 'items';
 SQL
 
 assert_value "the list returns every item with its limits" "10" <<SQL
@@ -593,6 +617,11 @@ apply_migrations "$ROLLBACK_DB" || exit 1
 
 rb=$(tmpfile)
 {
+  for later in $(ls -r "$ROOT"/supabase/migrations/*.sql); do
+    if [ "$later" \> "$MIGRATION" ]; then
+      sed -n '/^-- BEGIN;/,/^-- COMMIT;/p' "$later" | sed 's/^-- \?//'
+    fi
+  done
   echo "BEGIN;"
   sed -n '/^-- BEGIN;/,/^-- COMMIT;/p' "$MIGRATION" | sed 's/^-- \?//'
   echo "COMMIT;"
@@ -614,6 +643,11 @@ assert_equal "resolve_dispute survived the rollback" "1" \
   "$(q "select count(*) from pg_proc where oid = 'public.resolve_dispute(uuid, text)'::regprocedure" "$ROLLBACK_DB")"
 
 if run_file "$MIGRATION" "$ROLLBACK_DB" >/dev/null 2>&1; then
+  for later in "$ROOT"/supabase/migrations/*.sql; do
+    if [ "$later" \> "$MIGRATION" ]; then
+      run_file "$later" "$ROLLBACK_DB" >/dev/null 2>&1
+    fi
+  done
   pass "the migration re-applies after the rollback"
 else
   fail "the migration re-applies after the rollback"

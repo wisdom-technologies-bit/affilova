@@ -44,7 +44,7 @@ const TONE_CLASS: Record<Tone, string> = {
 export function StatusTag({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption font-semibold ${TONE_CLASS[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-semibold ${TONE_CLASS[tone]}`}
     >
       {children}
     </span>

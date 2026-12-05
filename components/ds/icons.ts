@@ -46,6 +46,7 @@
 //   <Copy label="Copy" />              // exposed as an image with that name
 
 import { ArchiveIcon } from "@phosphor-icons/react/dist/ssr/Archive"
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowClockwise"
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise"
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/ssr/ArrowDown"
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft"
@@ -68,6 +69,10 @@ import { CircleDashedIcon } from "@phosphor-icons/react/dist/ssr/CircleDashed"
 import { CircleIcon } from "@phosphor-icons/react/dist/ssr/Circle"
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr/CircleNotch"
 import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock"
+import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimple"
+import { FileImageIcon } from "@phosphor-icons/react/dist/ssr/FileImage"
+import { FilePdfIcon } from "@phosphor-icons/react/dist/ssr/FilePdf"
+import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText"
 import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins"
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy"
 import { CreditCardIcon } from "@phosphor-icons/react/dist/ssr/CreditCard"
@@ -105,6 +110,7 @@ import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt"
 import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck"
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/ssr/ShareNetwork"
 import { ShieldIcon } from "@phosphor-icons/react/dist/ssr/Shield"
+import { UploadSimpleIcon } from "@phosphor-icons/react/dist/ssr/UploadSimple"
 import { ShieldWarningIcon } from "@phosphor-icons/react/dist/ssr/ShieldWarning"
 import { ShoppingBagIcon } from "@phosphor-icons/react/dist/ssr/ShoppingBag"
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/ssr/SidebarSimple"
@@ -133,6 +139,7 @@ export type { IconComponent, IconProps, IconSize } from "./icon-base"
 
 // Navigation and structure.
 export const Archive = /* @__PURE__ */ createIcon(ArchiveIcon)
+export const ArrowClockwise = /* @__PURE__ */ createIcon(ArrowClockwiseIcon)
 export const ArrowCounterClockwise = /* @__PURE__ */ createIcon(ArrowCounterClockwiseIcon)
 export const ArrowDown = /* @__PURE__ */ createIcon(ArrowDownIcon)
 export const ArrowLeft = /* @__PURE__ */ createIcon(ArrowLeftIcon)
@@ -173,7 +180,9 @@ export const QrCode = /* @__PURE__ */ createIcon(QrCodeIcon)
 export const ShareNetwork = /* @__PURE__ */ createIcon(ShareNetworkIcon)
 export const SignOut = /* @__PURE__ */ createIcon(SignOutIcon)
 export const SquaresFour = /* @__PURE__ */ createIcon(SquaresFourIcon)
+export const DownloadSimple = /* @__PURE__ */ createIcon(DownloadSimpleIcon)
 export const Trash = /* @__PURE__ */ createIcon(TrashIcon)
+export const UploadSimple = /* @__PURE__ */ createIcon(UploadSimpleIcon)
 export const User = /* @__PURE__ */ createIcon(UserIcon)
 export const X = /* @__PURE__ */ createIcon(XIcon)
 
@@ -182,6 +191,12 @@ export const Bank = /* @__PURE__ */ createIcon(BankIcon)
 export const ChatCircle = /* @__PURE__ */ createIcon(ChatCircleIcon)
 export const CreditCard = /* @__PURE__ */ createIcon(CreditCardIcon)
 export const EnvelopeSimple = /* @__PURE__ */ createIcon(EnvelopeSimpleIcon)
+// The three file marks a dispute's evidence can carry. They name the type of a
+// file in a list, beside its name and its size, and are never the only thing
+// that says what a file is.
+export const FilePdf = /* @__PURE__ */ createIcon(FilePdfIcon)
+export const FileImage = /* @__PURE__ */ createIcon(FileImageIcon)
+export const FileText = /* @__PURE__ */ createIcon(FileTextIcon)
 export const Globe = /* @__PURE__ */ createIcon(GlobeIcon)
 export const Heart = /* @__PURE__ */ createIcon(HeartIcon)
 export const Hourglass = /* @__PURE__ */ createIcon(HourglassIcon)

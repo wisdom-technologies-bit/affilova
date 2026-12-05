@@ -458,10 +458,17 @@ export function DisputesView({
   initialPage,
   initialError = null,
   canDecide,
+  initialLoading = false,
 }: {
   initialPage: Page<DisputeQueueRow>
   initialError?: string | null
   canDecide: boolean
+  /**
+   * The first read has not answered yet. The page's own loading.tsx covers a
+   * fresh load; this covers a refresh, and the review pages, which have no
+   * script to make one.
+   */
+  initialLoading?: boolean
 }) {
   const router = useRouter()
   const [rows, setRows] = useState<readonly DisputeQueueRow[]>(initialPage.rows)
@@ -516,18 +523,35 @@ export function DisputesView({
       key: "order",
       header: "Order",
       render: (row) => (
-        <Link href={`/transactions/orders/${row.orderId}`} className="font-medium text-brand-600 underline underline-offset-2">
+        // A link in a cell is an inline target, so it is given a 44px hit area
+        // with padding and an equal negative margin: the row does not grow and
+        // the thing a thumb aims at is the size a thumb needs.
+        <Link
+          href={`/transactions/orders/${row.orderId}`}
+          className="-mx-1 -my-3 inline-flex min-h-11 min-w-11 items-center px-1 font-medium text-brand-600 underline underline-offset-2"
+        >
           {row.orderNumber}
         </Link>
       ),
     },
-    { key: "product", header: "Product", render: (row) => row.productTitle ?? "Not recorded" },
+    {
+      key: "product",
+      header: "Product",
+      // A product title is the one cell with no natural limit. Left to squeeze
+      // it wrapped to five lines and made every row 117px tall at 1024; a floor
+      // on its width keeps rows short and lets the table scroll instead.
+      render: (row) => <span className="block min-w-56">{row.productTitle ?? "Not recorded"}</span>,
+    },
     { key: "amount", header: "Amount", align: "end", render: (row) => <Money kobo={row.amountKobo} /> },
-    { key: "buyer", header: "Buyer", render: (row) => row.maskedEmail },
+    // The buyer's masked address and Paystack's verdict are on the order and on
+    // the dispute itself. On a phone they made an eight-line card out of a queue
+    // whose job is to be scanned, so the card keeps the six that decide.
+    { key: "buyer", header: "Buyer", card: false, render: (row) => row.maskedEmail },
     { key: "outcome", header: "Outcome", render: (row) => <StatusTag tone={row.outcome === "open" ? "warning" : "neutral"}>{row.outcome}</StatusTag> },
     {
       key: "provider",
       header: "Paystack said",
+      card: false,
       render: (row) => (row.providerResolution === null ? "Nothing yet" : row.providerResolution),
     },
     {
@@ -545,7 +569,9 @@ export function DisputesView({
         }
 
         return (
-          <span className="flex flex-wrap gap-2">
+          // Two 44px buttons kept on one line. Allowed to wrap they stacked into
+          // a 108px cell and every row in the queue grew to 117px.
+          <span className="flex gap-2 whitespace-nowrap">
             <button type="button" className={BUTTON_PRIMARY} onClick={() => setDialog({ row, outcome: "won" })}>
               Won
             </button>
@@ -565,12 +591,16 @@ export function DisputesView({
         {notice === null ? null : <p className="text-dense font-medium text-foreground">{notice}</p>}
       </div>
 
+      {initialLoading ? <LoadingLine label="Loading disputes" /> : null}
+
       <DataTable
         caption="Disputes"
         columns={columns}
         rows={rows}
         rowKey={(row) => row.id}
         emptyMessage="No dispute has been opened."
+        emptyHint="A dispute appears here when Paystack sends one, or when a buyer raises it. Until then there is nothing to decide."
+        scrollX
       />
 
       <Dialog
@@ -753,7 +783,7 @@ export function LedgerView({
                 </p>
               </div>
               {txn.description === null ? null : <p className="text-dense text-text-muted">{txn.description}</p>}
-              <div className="mt-2 overflow-x-auto">
+              <div className="relative mt-2 overflow-x-auto">
                 <table className="w-full min-w-[28rem] border-collapse text-dense">
                   <caption className="sr-only">{`Entries of the ${txn.kind} transaction`}</caption>
                   <thead>
@@ -819,7 +849,7 @@ export function ReconciliationView({
         title="Trial balance"
         description="Every account, its debits, its credits and its balance. The book is balanced when the two grand totals agree."
       >
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[34rem] border-collapse text-dense">
             <caption className="sr-only">Trial balance per ledger account</caption>
             <thead>
@@ -894,7 +924,7 @@ export function ReconciliationView({
         {runs.length === 0 ? (
           <EmptyBlock title="No run recorded yet" hint="The first run happens at 02:00 Lagos time." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[32rem] border-collapse text-dense">
               <caption className="sr-only">The last reconciliation runs</caption>
               <thead>
@@ -1027,7 +1057,7 @@ export function OrderDetailView({
       </Section>
 
       <Section title="The split">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[34rem] border-collapse text-dense">
             <caption className="sr-only">What each party takes from this order</caption>
             <thead>

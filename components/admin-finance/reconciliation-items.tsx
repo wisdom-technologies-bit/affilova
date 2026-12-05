@@ -25,6 +25,7 @@ import type {
 import { formatLagosDateTime } from "@/lib/catalog/format"
 import { formatNaira } from "@/lib/catalog/money"
 
+import { ReconciliationHistory } from "./reconciliation-chart"
 import {
   AlertLine,
   BUTTON_PRIMARY,
@@ -246,45 +247,9 @@ export function ReconciliationItemsView({
 
       <Section
         title="The last 30 runs"
-        description="The difference each run found. A table, so it reads the same to a screen reader and a spreadsheet."
+        description="The difference each run found, as a chart. The same numbers are in a table behind the button."
       >
-        {overview.runs.length === 0 ? (
-          <EmptyBlock title="No history yet" hint="Each run adds one row." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-dense">
-              <caption className="sr-only">The last 30 reconciliation runs, newest first</caption>
-              <thead>
-                <tr className="text-left text-text-muted">
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Day
-                  </th>
-                  <th scope="col" className="py-2 pr-4 text-right font-medium">
-                    Difference
-                  </th>
-                  <th scope="col" className="py-2 pr-4 text-right font-medium">
-                    Checked
-                  </th>
-                  <th scope="col" className="py-2 text-right font-medium">
-                    Mismatches
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.runs.map((run) => (
-                  <tr key={run.id} className="border-t border-border">
-                    <td className="py-2 pr-4">{runDay(run)}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums">
-                      {run.diffKobo === BigInt(0) ? "None" : formatNaira(run.diffKobo)}
-                    </td>
-                    <td className="py-2 pr-4 text-right tabular-nums">{run.transactionsChecked}</td>
-                    <td className="py-2 text-right tabular-nums">{run.mismatchesFound}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <ReconciliationHistory runs={overview.runs} />
       </Section>
 
       <Section
@@ -344,7 +309,7 @@ export function ReconciliationItemsView({
             />
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="relative mt-4 overflow-x-auto">
             <table className="w-full text-dense">
               <caption className="sr-only">Reconciliation items</caption>
               <thead>
@@ -379,7 +344,7 @@ export function ReconciliationItemsView({
                       ) : (
                         <Link
                           href={`/transactions/orders/${row.orderId}`}
-                          className="underline underline-offset-2"
+                          className="-mx-1 -my-3 inline-flex min-h-11 min-w-11 items-center px-1 underline underline-offset-2"
                         >
                           {row.reference}
                         </Link>

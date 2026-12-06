@@ -229,7 +229,7 @@ export function NotificationsScreen({ initial, preferences, nowIso }: Notificati
                 aria-pressed={filter === value}
                 onClick={() => changeFilter(value)}
                 className={cn(
-                  "focus-ring inline-flex min-h-control-sm items-center rounded-sm px-3 text-small font-medium transition-colors duration-150",
+                  "focus-ring inline-flex min-h-control-md min-w-control-md items-center justify-center rounded-sm px-3 text-small font-medium transition-colors duration-150",
                   filter === value
                     ? "bg-background text-foreground"
                     : "text-text-muted hover:text-foreground",

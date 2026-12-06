@@ -818,6 +818,58 @@ The commented block at the end of the migration restores the previous body exact
 which returns the ten keys it returned before and no `cover_public_id`, then
 removes the `app_migrations` row.
 
+## The search migration (20261206000200_search)
+
+### Why it is a migration
+
+The command palette asks the database for the caller's own records. Each source is
+a SQL function, and a function's permission checks live in its body: they cannot be
+expressed as a column, a view or an RLS policy that would cover eleven different
+tables and four different notions of "mine". So the functions are a migration.
+
+### What it creates
+
+1. `public.search_query(text)`, the one normaliser: trimmed, whitespace collapsed,
+   cut to 64 characters, null when nothing is left.
+2. `public.search_holds_role(uuid, app_role[])`, the one role check.
+3. Eleven source functions, each taking the caller's id and returning at most five
+   rows of `{id, title, subtitle}`: marketplace products (which re-uses
+   `public.affiliate_marketplace` rather than copying it), the affiliate's own
+   links, the vendor's products, sales and affiliates, the person's own purchases,
+   and the staff sources for people, orders, withdrawals, products in review and
+   disputes.
+4. An `app_migrations` row.
+
+Every function is `SECURITY DEFINER`, `SET search_path = ''`, revoked from `public`,
+`anon` and `authenticated`, and granted to `service_role` only. The admin people
+search masks an address to `•••@domain` inside SQL, so a whole address never leaves
+the database.
+
+There are no new indexes: every function filters by ownership first, and those
+columns are already indexed. The fuzzy comparison is an explicit
+`word_similarity(...) >= 0.45` rather than the `%` operator, which reads its
+threshold from a session setting.
+
+### Run it
+
+Run `supabase/migrations/20261206000200_search.sql` in the SQL Editor, after
+`20261206000100_notifications.sql`. It is safe to run twice: every function is a
+`CREATE OR REPLACE`, the privileges are restated, and the `app_migrations` row is
+inserted `ON CONFLICT DO NOTHING`.
+
+### How to check it worked
+
+Run `supabase/verify/20261206000200_search_verify.sql`. Every row must show `ok = t`.
+The behaviour (role scoping, ownership, literal wildcards, ordering, the five-row
+cap, address masking, privileges and the rollback) is covered by
+`supabase/tests/search_test.sh`, which needs a throwaway local database.
+
+### Rollback
+
+The commented block at the end of the migration drops the thirteen functions and
+removes the `app_migrations` row. Nothing else in the database refers to them: the
+palette is the only caller.
+
 ## Never run SQL on production first
 
 Run every migration on **staging** and confirm every verification check is `t`

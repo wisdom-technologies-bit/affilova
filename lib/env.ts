@@ -113,6 +113,11 @@ const serverEnvSchema = z.object({
   CLOUDINARY_CLOUD_NAME: optionalString,
   CLOUDINARY_API_KEY: optionalString,
   CLOUDINARY_API_SECRET: optionalString,
+  // Optional, and the whole AI row in the command palette depends on the first
+  // one. With no key the palette shows pages, actions and database results and
+  // nothing else changes. See docs/search.md.
+  GROQ_API_KEY: optionalString,
+  GROQ_MODEL: optionalString,
 })
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>

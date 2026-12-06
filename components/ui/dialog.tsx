@@ -68,8 +68,18 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 // Escape and after the Cancel button.
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    /**
+     * Classes for the close button alone.
+     *
+     * It is 36px, which is a dense desktop control. A panel that becomes a whole
+     * screen on a phone has that button as its only visible way out, so it needs
+     * the 44px touch size there and nowhere else. Opt in from that panel rather
+     * than making every dialog's close button bigger.
+     */
+    closeClassName?: string
+  }
+>(({ className, closeClassName, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
   // What had focus when this panel opened. One ref per panel, so two dialogs open
   // at once each return focus to their own opener.
   const opener = React.useRef<Element | null>(null)
@@ -96,7 +106,12 @@ const DialogContent = React.forwardRef<
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="focus-ring absolute right-3 top-3 inline-flex h-control-sm w-control-sm items-center justify-center rounded-sm text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground">
+        <DialogPrimitive.Close
+          className={cn(
+            "focus-ring absolute right-3 top-3 inline-flex h-control-sm w-control-sm items-center justify-center rounded-sm text-text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-foreground",
+            closeClassName,
+          )}
+        >
           <X aria-hidden="true" className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

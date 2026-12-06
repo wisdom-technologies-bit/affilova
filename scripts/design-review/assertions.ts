@@ -279,3 +279,87 @@ export function reviewAssertionScript(): string {
 })();
 </script>`
 }
+
+/** One size a review page is captured at. */
+export interface ReviewSize {
+  label: string
+  width: number
+  height: number
+}
+
+/** What a review page reports about itself. */
+export interface ReviewResult {
+  title: string
+  width: number
+  fontFaces: number
+  fontLoaded: boolean
+  fontCheck: boolean
+  serif: string[]
+  images: { src: string; rendered: boolean; complete: boolean; width: number }[]
+  imagesBroken: number
+  imagesHidden: number
+  errors: string[]
+  overflow: number
+  contrast: { text: string; colour: string; background: string; ratio: number }[]
+  contrastCount: number
+  onGradient: unknown[]
+  shift: number
+}
+
+/**
+ * Everything wrong with one rendered page, as sentences a person can act on.
+ *
+ * This is the rule that decides whether a screenshot is allowed to exist, so it
+ * lives here and not in a capture script: the browser-driven capture and the
+ * Chrome-CLI capture both call it, and neither can drift into being the lenient
+ * one. `settled` is the layout shift measured after the entrance animations have
+ * finished, or null when the caller only measured once.
+ */
+export function failuresFor(
+  result: ReviewResult | null | undefined,
+  size: ReviewSize,
+  consoleErrors: readonly string[],
+  settled: number | null,
+): string[] {
+  const failures: string[] = []
+
+  if (result === null || result === undefined) {
+    return ["the page never reported a result"]
+  }
+
+  if (!result.fontLoaded) failures.push(`Inter is not loaded (${result.fontFaces} face(s) found)`)
+  if (!result.fontCheck) failures.push("document.fonts.check('15px Inter') is false")
+  if (result.serif.length > 0) failures.push(`a non-Inter family is in use: ${result.serif.join(", ")}`)
+
+  if (result.imagesBroken > 0) {
+    const broken = result.images
+      .filter((image) => image.rendered && (!image.complete || image.width === 0))
+      .map((image) => image.src)
+
+    failures.push(`broken image: ${broken.join(", ")}`)
+  }
+
+  const errors = result.errors.concat([...consoleErrors])
+
+  if (errors.length > 0) failures.push(`console error: ${errors.slice(0, 3).join(" | ")}`)
+  if (result.overflow > 1) failures.push(`horizontal overflow of ${result.overflow}px`)
+
+  if (result.contrastCount > 0) {
+    const first = result.contrast[0]
+
+    if (first !== undefined) {
+      failures.push(
+        `contrast ${first.ratio}:1 on "${first.text}" (${first.colour} on ${first.background})`,
+      )
+    }
+  }
+
+  if (result.width !== size.width) {
+    failures.push(`rendered at ${result.width}px, not ${size.width}px`)
+  }
+
+  if (result.shift !== 0) failures.push(`layout shift of ${result.shift}`)
+  if (settled !== null && settled !== 0) failures.push(`layout shift of ${settled} after the animations settled`)
+
+  return failures
+}

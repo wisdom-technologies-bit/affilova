@@ -18,6 +18,7 @@ import {
 import type { AccountSummary } from "@/lib/identity/account-summary"
 
 import { NotificationBell } from "@/components/notifications/bell"
+import { SearchEntry } from "@/components/search/search-entry"
 
 import { AppSwitcher, type SwitcherApp } from "./app-switcher"
 import { shellPath, type NavItem, type ShellApp } from "./navigation"
@@ -130,6 +131,7 @@ export function Topbar({
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <SearchEntry app={app} userId={user.userId} />
         <NotificationBell />
         <UserMenu user={user} showCaret />
       </div>

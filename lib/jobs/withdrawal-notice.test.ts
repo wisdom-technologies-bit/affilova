@@ -12,6 +12,7 @@ const branding = { siteUrl: "https://affilova.example", contactUrl: "https://aff
 function withdrawal(overrides: Partial<WithdrawalForNotice> = {}): WithdrawalForNotice {
   return {
     id: "w-1",
+    userId: "u-1",
     status: "paid",
     grossKobo: BigInt(500000),
     feeKobo: BigInt(10000),

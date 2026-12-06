@@ -4,6 +4,7 @@ import { z } from "zod"
 import { getScannerEnv } from "@/lib/env"
 import { enqueueJob } from "@/lib/jobs/queue"
 import { logger } from "@/lib/logger"
+import { onFileScanVerdict } from "@/lib/notifications/events"
 import { clientIpFromHeaders, rateLimit, rateLimitKey } from "@/lib/rate-limit"
 import { verifyCallback } from "@/lib/scanning/signature"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
@@ -208,6 +209,14 @@ export async function POST(request: Request): Promise<RouteResult> {
       verdict: callback.verdict,
       detail: callback.detail ?? null,
     })
+  }
+
+  // 8. The vendor whose file it is hears the verdict, when it is not clean. This
+  //    runs after the database has decided and after the quarantine is queued, so
+  //    it can never change the verdict or slow the scanner down; the helper
+  //    catches everything.
+  if (callback.verdict !== "clean") {
+    await onFileScanVerdict({ fileId: callback.fileId, verdict: callback.verdict })
   }
 
   return ok()

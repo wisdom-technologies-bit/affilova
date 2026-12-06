@@ -163,6 +163,7 @@ export const HOST_PAGES: readonly HostPageEntry[] = [
   "app/hosts/account/receipts/page.tsx",
   "app/hosts/account/receipts/[orderId]/page.tsx",
   "app/hosts/account/support/page.tsx",
+  "app/hosts/account/notifications/page.tsx",
 ].map((file) => ({
   file,
   host: "account" as const,
@@ -182,6 +183,7 @@ export const AFFILIATE_PAGES: readonly HostPageEntry[] = [
   "app/hosts/affiliate/resources/page.tsx",
   "app/hosts/affiliate/settings/page.tsx",
   "app/hosts/affiliate/withdrawals/page.tsx",
+  "app/hosts/affiliate/notifications/page.tsx",
 ].map((file) => ({
   file,
   host: "affiliate" as const,
@@ -203,6 +205,7 @@ export const MERCHANT_PAGES: readonly HostPageEntry[] = [
   "app/hosts/merchant/sales/page.tsx",
   "app/hosts/merchant/settings/page.tsx",
   "app/hosts/merchant/store/page.tsx",
+  "app/hosts/merchant/notifications/page.tsx",
 ].map((file) => ({
   file,
   host: "merchant" as const,
@@ -231,6 +234,7 @@ export const ADMIN_PAGES: readonly HostPageEntry[] = [
   "app/hosts/admin/vat/page.tsx",
   "app/hosts/admin/vat/[period]/page.tsx",
   "app/hosts/admin/withdrawals/page.tsx",
+  "app/hosts/admin/notifications/page.tsx",
 ].map((file) => ({
   file,
   host: "admin" as const,

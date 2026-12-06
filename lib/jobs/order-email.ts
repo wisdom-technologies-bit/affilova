@@ -54,6 +54,12 @@ export interface OrderEmailDeps {
   send: (input: SendEmailInput) => Promise<SendEmailResult>
   log: EmailLog
   branding: BrandingUrls
+  /**
+   * Called once the emails are done, so the in-app notifications can be written
+   * after the primary work. Optional: a test that only cares about email passes
+   * nothing, and a notification can never fail or delay a send.
+   */
+  onPaid?: (orderId: string) => Promise<void>
   now?: () => Date
 }
 
@@ -210,6 +216,17 @@ export async function runOrderPaidJob(payload: JobPayload, deps: OrderEmailDeps)
 
   for (const email of emails) {
     await deliver(orderId, email, deps)
+  }
+
+  // The notification centre hears about the same event, after the emails. It is
+  // best effort: the function it calls catches everything, and nothing here
+  // awaits it into a failure.
+  if (deps.onPaid !== undefined) {
+    try {
+      await deps.onPaid(orderId)
+    } catch {
+      // The emails went out. A missing notification is not a failed job.
+    }
   }
 }
 

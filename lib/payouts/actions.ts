@@ -14,6 +14,7 @@ import { LEGAL } from "@/lib/site-config"
 import { getAuthUser, getUserRoles, type AppRole } from "@/lib/identity/session"
 import { enqueueJob } from "@/lib/jobs/queue"
 import { logger } from "@/lib/logger"
+import { onWithdrawalDecided, onWithdrawalRequested } from "@/lib/notifications/events"
 import { PaystackError } from "@/lib/paystack/client"
 import { getPaystackTransfers } from "@/lib/paystack/transfers"
 import { rateLimit, rateLimitKey } from "@/lib/rate-limit"
@@ -575,6 +576,10 @@ export async function requestWithdrawalAction(input: {
       amountKobo: parsed.data.amountKobo,
     })
 
+    // The person who asked, and the people who approve, hear about it. After the
+    // request committed, so nothing here can undo it.
+    await onWithdrawalRequested(requested.withdrawalId)
+
     return {
       ok: true,
       data: {
@@ -727,6 +732,12 @@ export async function approveWithdrawalAction(input: {
       parsed.data.note === undefined || parsed.data.note === "" ? null : (parsed.data.note ?? null),
     )
 
+    await onWithdrawalDecided({
+      withdrawalId: parsed.data.withdrawalId,
+      decision: "approved",
+      reason: null,
+    })
+
     return { ok: true, data: result }
   } catch (error) {
     logFailure("payout_approve_failed", error)
@@ -767,6 +778,12 @@ export async function rejectWithdrawalAction(input: {
       "rejected",
       logger,
     )
+
+    await onWithdrawalDecided({
+      withdrawalId: parsed.data.withdrawalId,
+      decision: "rejected",
+      reason: parsed.data.reason,
+    })
 
     return { ok: true, data: { status: "rejected" } }
   } catch (error) {

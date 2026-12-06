@@ -1,6 +1,7 @@
 "use server"
 
 import { logger } from "@/lib/logger"
+import { onProductDecision } from "@/lib/notifications/events"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 import { getR2Storage } from "@/lib/storage/r2"
 
@@ -285,6 +286,16 @@ async function decide(input: {
 
     if (!status.success) {
       return { ok: false, error: GENERIC_ERROR }
+    }
+
+    // The vendor hears about the decision, after the transition committed. The
+    // helper catches everything, so a missing notification cannot fail a review.
+    if (input.action === "approve" || input.action === "reject") {
+      await onProductDecision({
+        productId: input.productId,
+        decision: input.action === "approve" ? "approved" : "rejected",
+        reason: input.reason,
+      })
     }
 
     return { ok: true, status: status.data }

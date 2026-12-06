@@ -10,6 +10,7 @@ import { enqueueRefundSubmit } from "@/lib/commerce/refund-submit"
 import { appUrl } from "@/lib/identity/app-urls"
 import { getAuthUser } from "@/lib/identity/session"
 import { logger } from "@/lib/logger"
+import { onRefundDecided, onRefundRequested } from "@/lib/notifications/events"
 import { initializeTransaction } from "@/lib/paystack/client"
 import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit"
 import { verifyCheckoutTurnstile } from "@/lib/security/turnstile-verify"
@@ -130,6 +131,10 @@ export async function requestRefundAction(input: {
       await enqueueRefundSubmit(result.requestId)
     }
 
+    // The vendor hears that a buyer asked for their money back. After the
+    // request committed, and unable to change it.
+    await onRefundRequested({ orderId: parsed.data.orderId, requestId: result.requestId })
+
     return { ok: true, requestId: result.requestId, autoApproved: result.autoApproved }
   } catch (error) {
     logger.warn("refund_request_failed", { code: error instanceof Error ? error.message : "unknown" })
@@ -189,6 +194,12 @@ export async function decideRefundAction(input: {
   if (parsed.data.decision === "approve") {
     await enqueueRefundSubmit(parsed.data.requestId)
   }
+
+  // The vendor and the buyer hear the decision, after it committed.
+  await onRefundDecided({
+    requestId: parsed.data.requestId,
+    approved: parsed.data.decision === "approve",
+  })
 
   return { ok: true }
 }

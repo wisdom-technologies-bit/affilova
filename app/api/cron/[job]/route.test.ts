@@ -37,6 +37,8 @@ const adminState = vi.hoisted(() => ({
   rollupCalls: [] as { p_from: string; p_to: string }[],
   scanData: 0 as unknown,
   scanError: null as { message: string } | null,
+  pruneData: 0 as unknown,
+  pruneError: null as { message: string } | null,
 }))
 
 vi.mock("@/lib/jobs/queue", () => ({
@@ -84,6 +86,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 
       if (name === "rollup_affiliate_stats") {
         return { data: adminState.rollupData, error: adminState.rollupError }
+      }
+
+      if (name === "prune_notifications") {
+        return { data: adminState.pruneData, error: adminState.pruneError }
       }
 
       if (name === "scan_click_anomalies") {
@@ -148,6 +154,8 @@ beforeEach(() => {
   adminState.rollupCalls = []
   adminState.scanData = 0
   adminState.scanError = null
+  adminState.pruneData = 0
+  adminState.pruneError = null
 })
 
 describe("POST /api/cron/[job]", () => {
@@ -573,5 +581,52 @@ describe("the affiliate jobs", () => {
     expect(rollups.status).toBe(401)
     expect(scan.status).toBe(401)
     expect(adminState.rollupCalls).toHaveLength(0)
+  })
+})
+
+describe("the notifications-prune job", () => {
+  it("asks the database to prune and answers how many rows went", async () => {
+    adminState.pruneData = 12
+
+    const response = await callRoute("notifications-prune", `Bearer ${SECRET}`)
+    const body = (await response.json()) as { ok: boolean; deleted: number }
+
+    expect(response.status).toBe(200)
+    expect(body).toEqual({ ok: true, deleted: 12 })
+  })
+
+  it("records a heartbeat when it succeeds", async () => {
+    adminState.pruneData = 0
+
+    await callRoute("notifications-prune", `Bearer ${SECRET}`)
+
+    expect(vi.mocked(queue.recordHeartbeat)).toHaveBeenCalledWith(
+      "notifications-prune",
+      "ok",
+      expect.any(Number),
+      null,
+    )
+  })
+
+  it("answers 500 and records the failure when the database refuses", async () => {
+    adminState.pruneError = { message: "permission denied for function prune_notifications" }
+
+    const response = await callRoute("notifications-prune", `Bearer ${SECRET}`)
+    const body = (await response.json()) as { ok: boolean }
+
+    expect(response.status).toBe(500)
+    expect(body).toEqual({ ok: false })
+    expect(vi.mocked(queue.recordHeartbeat)).toHaveBeenCalledWith(
+      "notifications-prune",
+      "error",
+      expect.any(Number),
+      "Could not prune notifications",
+    )
+  })
+
+  it("is on the allow list, so it answers 401 rather than 404 with no secret", async () => {
+    const response = await callRoute("notifications-prune")
+
+    expect(response.status).toBe(401)
   })
 })

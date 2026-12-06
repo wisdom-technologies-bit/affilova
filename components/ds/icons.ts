@@ -55,6 +55,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOu
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/ssr/ArrowUp"
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight"
 import { BankIcon } from "@phosphor-icons/react/dist/ssr/Bank"
+import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell"
 import { BookOpenIcon } from "@phosphor-icons/react/dist/ssr/BookOpen"
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown"
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft"
@@ -62,6 +63,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight"
 import { CaretUpDownIcon } from "@phosphor-icons/react/dist/ssr/CaretUpDown"
 import { CaretUpIcon } from "@phosphor-icons/react/dist/ssr/CaretUp"
 import { ChartLineIcon } from "@phosphor-icons/react/dist/ssr/ChartLine"
+import { CurrencyNgnIcon } from "@phosphor-icons/react/dist/ssr/CurrencyNgn"
 import { ChatCircleIcon } from "@phosphor-icons/react/dist/ssr/ChatCircle"
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle"
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check"
@@ -71,6 +73,7 @@ import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr/CircleNotch"
 import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock"
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimple"
 import { FileImageIcon } from "@phosphor-icons/react/dist/ssr/FileImage"
+import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag"
 import { FilePdfIcon } from "@phosphor-icons/react/dist/ssr/FilePdf"
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText"
 import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins"
@@ -122,10 +125,12 @@ import { TelegramLogoIcon } from "@phosphor-icons/react/dist/ssr/TelegramLogo"
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash"
 import { TrendUpIcon } from "@phosphor-icons/react/dist/ssr/TrendUp"
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User"
+import { UserPlusIcon } from "@phosphor-icons/react/dist/ssr/UserPlus"
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users"
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
 import { WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr/WhatsappLogo"
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning"
+import { XCircleIcon } from "@phosphor-icons/react/dist/ssr/XCircle"
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X"
 import { XLogoIcon } from "@phosphor-icons/react/dist/ssr/XLogo"
 
@@ -154,6 +159,7 @@ export const CaretRight = /* @__PURE__ */ createIcon(CaretRightIcon)
 export const CaretUp = /* @__PURE__ */ createIcon(CaretUpIcon)
 export const CaretUpDown = /* @__PURE__ */ createIcon(CaretUpDownIcon)
 export const ChartLine = /* @__PURE__ */ createIcon(ChartLineIcon)
+export const CurrencyNgn = /* @__PURE__ */ createIcon(CurrencyNgnIcon)
 export const Coins = /* @__PURE__ */ createIcon(CoinsIcon)
 export const DotsSixVertical = /* @__PURE__ */ createIcon(DotsSixVerticalIcon)
 export const DotsThree = /* @__PURE__ */ createIcon(DotsThreeIcon)
@@ -185,9 +191,11 @@ export const Trash = /* @__PURE__ */ createIcon(TrashIcon)
 export const UploadSimple = /* @__PURE__ */ createIcon(UploadSimpleIcon)
 export const User = /* @__PURE__ */ createIcon(UserIcon)
 export const X = /* @__PURE__ */ createIcon(XIcon)
+export const XCircle = /* @__PURE__ */ createIcon(XCircleIcon)
 
 // Objects and places.
 export const Bank = /* @__PURE__ */ createIcon(BankIcon)
+export const Bell = /* @__PURE__ */ createIcon(BellIcon)
 export const ChatCircle = /* @__PURE__ */ createIcon(ChatCircleIcon)
 export const CreditCard = /* @__PURE__ */ createIcon(CreditCardIcon)
 export const EnvelopeSimple = /* @__PURE__ */ createIcon(EnvelopeSimpleIcon)
@@ -196,6 +204,7 @@ export const EnvelopeSimple = /* @__PURE__ */ createIcon(EnvelopeSimpleIcon)
 // that says what a file is.
 export const FilePdf = /* @__PURE__ */ createIcon(FilePdfIcon)
 export const FileImage = /* @__PURE__ */ createIcon(FileImageIcon)
+export const Flag = /* @__PURE__ */ createIcon(FlagIcon)
 export const FileText = /* @__PURE__ */ createIcon(FileTextIcon)
 export const Globe = /* @__PURE__ */ createIcon(GlobeIcon)
 export const Heart = /* @__PURE__ */ createIcon(HeartIcon)
@@ -210,6 +219,7 @@ export const ShieldWarning = /* @__PURE__ */ createIcon(ShieldWarningIcon)
 export const Storefront = /* @__PURE__ */ createIcon(StorefrontIcon)
 export const Target = /* @__PURE__ */ createIcon(TargetIcon)
 export const TrendUp = /* @__PURE__ */ createIcon(TrendUpIcon)
+export const UserPlus = /* @__PURE__ */ createIcon(UserPlusIcon)
 export const Users = /* @__PURE__ */ createIcon(UsersIcon)
 export const Lightning = /* @__PURE__ */ createIcon(LightningIcon)
 

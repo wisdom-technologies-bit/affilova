@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CaretDown, SignOut } from "@/components/ds/icons"
+import { Bell, CaretDown, SignOut } from "@/components/ds/icons"
 
 import { signOutAction } from "@/app/auth/actions"
 import { Badge } from "@/components/ui/badge"
@@ -115,6 +116,13 @@ export function UserMenu({
         </div>
 
         <DropdownMenuSeparator />
+
+        <DropdownMenuItem asChild className="gap-2">
+          <Link href="/notifications">
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            Notifications
+          </Link>
+        </DropdownMenuItem>
 
         <DropdownMenuItem
           disabled={pending}

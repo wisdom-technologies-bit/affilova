@@ -51,6 +51,7 @@ const RECONCILE_DAILY_JOB = "reconcile-daily"
 const VAT_REMINDERS_JOB = "vat-reminders"
 const PAYOUT_RECONCILE_JOB = "payout-reconcile"
 const DISPUTE_DEADLINES_JOB = "dispute-deadlines"
+const NOTIFICATIONS_PRUNE_JOB = "notifications-prune"
 
 // The endpoint only accepts these names.
 const ALLOWED_JOBS = [
@@ -70,6 +71,7 @@ const ALLOWED_JOBS = [
   RECONCILE_DAILY_JOB,
   VAT_REMINDERS_JOB,
   DISPUTE_DEADLINES_JOB,
+  NOTIFICATIONS_PRUNE_JOB,
 ]
 
 // How long a webhook delivery is remembered for duplicate detection. Paystack's
@@ -211,6 +213,27 @@ async function purgeEmailFailures(): Promise<number> {
   }
 
   return 0
+}
+
+// How long a notification is kept. A read row goes after 90 days; any row goes
+// after 180, because a notification older than half a year is history that the
+// screen it links to already tells.
+const NOTIFICATION_READ_RETENTION_DAYS = 90
+const NOTIFICATION_TOTAL_RETENTION_DAYS = 180
+
+// Forget notifications that can no longer be useful. The windows are clamped in
+// the function, so a mistake here cannot empty the table.
+async function pruneNotifications(): Promise<number> {
+  const { data, error } = await getSupabaseAdminClient().rpc("prune_notifications", {
+    p_read_days: NOTIFICATION_READ_RETENTION_DAYS,
+    p_any_days: NOTIFICATION_TOTAL_RETENTION_DAYS,
+  })
+
+  if (error) {
+    throw new Error("Could not prune notifications")
+  }
+
+  return typeof data === "number" && Number.isInteger(data) && data >= 0 ? data : 0
 }
 
 // Queue today's storage sweep. The key carries the UTC date, so the database
@@ -517,6 +540,23 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
     } catch (error) {
       await recordHeartbeatSafely(RISK_SCAN_JOB, "error", startedAt, shortMessage(error))
       logger.error("cron_job_failed", { job: RISK_SCAN_JOB, reason: shortMessage(error) })
+
+      return json({ ok: false }, 500)
+    }
+  }
+
+  if (job === NOTIFICATIONS_PRUNE_JOB) {
+    try {
+      // Read rows past 90 days and anything past 180 go. One number back, so a
+      // quiet week reads as 0 and that is the honest answer.
+      const deleted = await pruneNotifications()
+
+      await recordHeartbeatSafely(NOTIFICATIONS_PRUNE_JOB, "ok", startedAt)
+
+      return json({ ok: true, deleted }, 200)
+    } catch (error) {
+      await recordHeartbeatSafely(NOTIFICATIONS_PRUNE_JOB, "error", startedAt, shortMessage(error))
+      logger.error("cron_job_failed", { job: NOTIFICATIONS_PRUNE_JOB, reason: shortMessage(error) })
 
       return json({ ok: false }, 500)
     }

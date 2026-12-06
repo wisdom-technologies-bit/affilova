@@ -5,6 +5,11 @@ import { reconciliationAlertEmail } from "@/lib/email/templates"
 import { appUrl } from "@/lib/identity/app-urls"
 import { addDays, lagosDayOf } from "@/lib/dates/lagos"
 import { logger } from "@/lib/logger"
+import {
+  onDisputeDeadline,
+  onReconciliationMismatch,
+  onVatReminder,
+} from "@/lib/notifications/events"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 
 import { disputeDeadlineTargets, vatReminderTargets } from "./db"
@@ -118,7 +123,7 @@ function vatScreenUrl(): string {
 export async function runVatReminderCron(now: Date): Promise<VatReminderSummary> {
   const store = await emailLogReminderStore()
 
-  return runVatReminders({
+  const summary = await runVatReminders({
     targets: vatReminderTargets,
     recipients: financeReminderRecipients,
     claim: store.claim,
@@ -135,6 +140,21 @@ export async function runVatReminderCron(now: Date): Promise<VatReminderSummary>
     vatUrl: vatScreenUrl(),
     today: lagosDayOf(now),
   })
+
+  // The bell, after the emails: one notification per finance or admin person for
+  // the same period and the same reminder. Best effort, so a notification can
+  // never turn a sent reminder into a failed run.
+  if (summary.period !== null && summary.reminder !== null && summary.sent > 0) {
+    const recipients = await financeReminderRecipients()
+
+    await onVatReminder({
+      period: summary.period,
+      state: summary.reminder === "overdue" ? "overdue" : "due",
+      userIds: recipients.map((recipient) => recipient.userId),
+    })
+  }
+
+  return summary
 }
 
 /** "3 December 2026" from "2026-12-03", for the alert's subject line. */
@@ -209,7 +229,7 @@ export async function runReconcileCron(now: Date): Promise<ReconciliationOutcome
     const day = addDays(lagosDayOf(now), -1)
     const deps = await dailyReconciliationDeps(day)
 
-    return await runDailyReconciliation({
+    const outcome = await runDailyReconciliation({
       ...deps,
       record: async (input) => {
         const recorded = await deps.record(input)
@@ -220,6 +240,20 @@ export async function runReconcileCron(now: Date): Promise<ReconciliationOutcome
       },
       notify: (alert) => sendReconciliationAlert(alert),
     })
+
+    // The bell, after the alert email: one row per finance or admin person, for
+    // the day and the number of mismatches. A run that agreed writes nothing.
+    if (outcome.status === "recorded" && outcome.mismatches > 0) {
+      const recipients = await financeReminderRecipients()
+
+      await onReconciliationMismatch({
+        day,
+        mismatches: outcome.mismatches,
+        userIds: recipients.map((recipient) => recipient.userId),
+      })
+    }
+
+    return outcome
   } catch (error) {
     // The run itself could not be stored. That is a real failure and the cron
     // answers 500 so the scheduler tries again.
@@ -301,5 +335,6 @@ export async function runDisputeDeadlineCron(now: Date): Promise<DisputeDeadline
     branding: branding(),
     disputeUrl,
     now,
+    notify: (input) => onDisputeDeadline(input),
   })
 }

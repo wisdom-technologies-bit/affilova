@@ -8,6 +8,7 @@ import { decodeCursor, encodeCursor } from "@/lib/catalog/cursor"
 import { can, type Action } from "@/lib/identity/permissions"
 import { getAuthUser, getUserRoles, type AppRole } from "@/lib/identity/session"
 import { logger } from "@/lib/logger"
+import { onAccessDecided, onAccessRequested } from "@/lib/notifications/events"
 import { rateLimit, rateLimitKey } from "@/lib/rate-limit"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 
@@ -355,6 +356,12 @@ export async function requestAccessAction(input: unknown): Promise<RequestAccess
       return { ok: false, error: AFFILIATE_GENERIC_ERROR }
     }
 
+    // The vendor hears that somebody asked to promote their product.
+    await onAccessRequested({
+      affiliateId: guard.actor.userId,
+      productId: parsed.data.productId,
+    })
+
     return { ok: true, status: data }
   } catch (error) {
     return failed(error)
@@ -414,6 +421,13 @@ export async function decideAccessAction(input: unknown): Promise<DecideAccessRe
     if (error) {
       return failed(rpcError(error))
     }
+
+    // The affiliate hears the answer.
+    await onAccessDecided({
+      affiliateId: parsed.data.affiliateId,
+      productId: parsed.data.productId,
+      decision: parsed.data.decision,
+    })
 
     return { ok: true }
   } catch (error) {

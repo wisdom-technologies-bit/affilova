@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 
 import { enqueueJob } from "@/lib/jobs/queue"
 import { logger } from "@/lib/logger"
+import { onProductSubmitted } from "@/lib/notifications/events"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 import { getCloudinaryImages, ImageRejectedError } from "@/lib/images/cloudinary"
 import { getR2Storage } from "@/lib/storage/r2"
@@ -376,6 +377,12 @@ export async function transitionProductAction(input: unknown): Promise<Transitio
 
     if (!status.success) {
       return { ok: false, error: GENERIC_ERROR }
+    }
+
+    // A submission puts something in the review queue, so the staff who review
+    // hear about it. After the transition, best effort.
+    if (parsed.data.action === "submit") {
+      await onProductSubmitted(parsed.data.productId)
     }
 
     return { ok: true, status: status.data }

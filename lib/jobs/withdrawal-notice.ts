@@ -30,6 +30,8 @@ export { WITHDRAWAL_NOTICE_JOB, isNoticeStatus, withdrawalNoticeDedupeKey }
 
 export interface WithdrawalForNotice {
   id: string
+  /** Who asked for it. Never leaves this module: the notification takes it as an id. */
+  userId: string
   status: string
   grossKobo: bigint
   feeKobo: bigint
@@ -51,6 +53,17 @@ export interface WithdrawalNoticeDeps {
   send: (input: SendEmailInput) => Promise<SendEmailResult>
   log: WithdrawalNoticeLog
   branding: BrandingUrls
+  /**
+   * Called after the email is claimed and sent, so the bell hears about the same
+   * settlement. Optional, best effort, and never able to change the outcome.
+   */
+  onNotice?: (input: {
+    withdrawalId: string
+    userId: string
+    status: "paid" | "failed" | "reversed" | "rejected"
+    netKobo: number
+    reason: string | null
+  }) => Promise<void>
 }
 
 function recipientHash(email: string): string {
@@ -125,6 +138,23 @@ export async function runWithdrawalNoticeJob(payload: JobPayload, deps: Withdraw
   }
 
   await deps.log.markSent(kind, withdrawal.id, hash, result.messageId)
+
+  // The bell, after the email. The function it calls catches everything, and the
+  // status has already been checked against the database above, so the row can
+  // never say something the withdrawal does not.
+  if (deps.onNotice !== undefined && (status === "paid" || status === "failed" || status === "reversed" || status === "rejected")) {
+    try {
+      await deps.onNotice({
+        withdrawalId: withdrawal.id,
+        userId: withdrawal.userId,
+        status,
+        netKobo: Number(withdrawal.netKobo),
+        reason: withdrawal.reason,
+      })
+    } catch {
+      // The email went out. A missing notification is not a failed job.
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -237,6 +267,7 @@ export async function readWithdrawalForNotice(
 
   return {
     id: row.id,
+    userId: row.user_id,
     status: row.status,
     grossKobo: gross,
     feeKobo: fee,

@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/sheet"
 import type { AccountSummary } from "@/lib/identity/account-summary"
 
+import { NotificationBell } from "@/components/notifications/bell"
+
 import { AppSwitcher, type SwitcherApp } from "./app-switcher"
 import { shellPath, type NavItem, type ShellApp } from "./navigation"
 import { SidebarNav } from "./sidebar"
@@ -30,15 +32,21 @@ import { UserMenu } from "./user-menu"
 // a phone the chip is joined by the current section's name, because the sidebar
 // is behind a drawer there and the bar is the only place a title can live.
 //
-// Right: the account menu, with the initials disc, the name and a caret. It sits
-// in the same corner on every width, which is where a person looks for it.
+// Right, in this order: the search trigger, the notification bell and the account
+// menu. The order is the one a person expects and the one the whole product
+// follows: find something, then see what happened, then who you are. The account
+// menu sits in the corner on every width, which is where a person looks for it.
 //
 // The app switcher is not here: it belongs to the bottom of the sidebar, where
 // the things that are not a section live. On a phone the drawer carries it in the
 // same place.
 //
-// There is no search box, no bell and no badge that is not wired to something. A
-// control in this bar either navigates or opens a menu.
+// Every control in this bar is wired to something real. The search trigger opens
+// the command palette (components/search), the bell opens the notification centre
+// (components/notifications), and neither is decoration: the palette searches the
+// caller's own records through the server, and the bell reads rows the product
+// wrote when things actually happened. A badge here is a count of unread rows,
+// never an invitation to buy something.
 
 /** The app's own name for the chip. One word, so the bar never wraps. */
 const APP_CHIP: Record<ShellApp, string> = {
@@ -122,6 +130,7 @@ export function Topbar({
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <NotificationBell />
         <UserMenu user={user} showCaret />
       </div>
     </header>

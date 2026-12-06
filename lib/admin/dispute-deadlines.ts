@@ -75,6 +75,17 @@ export interface DisputeDeadlineDeps {
   branding: BrandingUrls
   /** The absolute address of one dispute on the admin host. */
   disputeUrl: (disputeId: string) => string
+  /**
+   * The in-app notification for the same dispute and state, one per staff
+   * person. Optional and best effort: the email is the primary notice, and a
+   * notification can never fail this run.
+   */
+  notify?: (input: {
+    disputeId: string
+    orderNumber: string
+    state: "open" | "due_soon" | "overdue"
+    userIds: readonly string[]
+  }) => Promise<void>
   now: Date
 }
 
@@ -162,6 +173,22 @@ export async function runDisputeDeadlines(
         logger.error("dispute_deadline_send_failed", { error })
         await deps.settle(kind, hash, { ok: false })
         summary.failed += 1
+      }
+    }
+
+    // The bell hears about the same dispute and the same state, once per staff
+    // person. It runs after the email loop, so a notification problem can never
+    // stop a warning going out.
+    if (deps.notify !== undefined) {
+      try {
+        await deps.notify({
+          disputeId: target.disputeId,
+          orderNumber: target.orderNumber,
+          state: deadline.state,
+          userIds: recipients.map((recipient) => recipient.userId),
+        })
+      } catch (error) {
+        logger.warn("dispute_deadline_notify_failed", { error })
       }
     }
   }

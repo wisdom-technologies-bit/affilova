@@ -14,6 +14,7 @@ import {
 } from "@/lib/scanning/jobs"
 
 import { sendEmail } from "@/lib/email/brevo"
+import { onOrderPaid, onWithdrawalNotice } from "@/lib/notifications/events"
 import { readOrderSummary } from "@/lib/commerce/order-summary"
 import { createAccessToken } from "@/lib/commerce/access-token"
 import { appUrl } from "@/lib/identity/app-urls"
@@ -113,6 +114,7 @@ function orderEmailDeps() {
       siteUrl: appUrl("public", "/"),
       contactUrl: appUrl("public", "/contact"),
     },
+    onPaid: (orderId: string) => onOrderPaid(orderId),
   }
 }
 
@@ -137,5 +139,6 @@ registerHandler(WITHDRAWAL_NOTICE_JOB, async (job) => {
       siteUrl: appUrl("public", "/"),
       contactUrl: appUrl("public", "/contact"),
     },
+    onNotice: (input) => onWithdrawalNotice(input),
   })
 })

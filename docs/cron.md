@@ -43,6 +43,7 @@ detail. `CRON_SECRET` must be at least 32 characters; see `.env.example`.
 | `reconcile-daily` | daily at 02:00 | The ledger against Paystack's balance, then the previous Lagos day's transactions against our orders. Stores every mismatch as an item and alerts finance. See `docs/reconciliation.md`. |
 | `vat-reminders` | 14th and 19th at 09:00 | One reminder per finance and admin account, per month, per reminder kind, claimed in `email_log`. |
 | `dispute-deadlines` | hourly | One email per dispute per deadline state (open, due soon, overdue) to finance and admin. See `docs/disputes.md`. |
+| `notifications-prune` | weekly, Sunday 03:30 | Forgets notifications that can no longer be useful: a read row after 90 days, any row after 180. Answers `{"ok":true,"deleted":N}`. See `docs/notifications.md`. |
 
 Any other name is answered with `404 {"error":"not_found"}`.
 
@@ -279,8 +280,41 @@ seconds, failure notifications **on**.
 | `reconcile-daily` | daily at 02:00 | `https://<host>/api/cron/reconcile-daily` | `500 {"ok":false}` **when Paystack is unreachable**: no run is stored, the heartbeat says why, and the scheduler retries. A difference is not a failure. |
 | `vat-reminders` | `0 9 14,19 * *` | `https://<host>/api/cron/vat-reminders` | `500 {"ok":false}`. Nobody is reminded that the return is due. |
 | `dispute-deadlines` | hourly | `https://<host>/api/cron/dispute-deadlines` | `500 {"ok":false}`. Nobody is reminded that a dispute needs evidence; the deadline does not move. |
+| `notifications-prune` | `30 3 * * 0` | `https://<host>/api/cron/notifications-prune` | `500 {"ok":false}`. Nothing breaks: the table grows, and the bell keeps working. The next run catches up. |
 | `heartbeat-check` (watch) | every 5 minutes | `https://<host>/api/cron/heartbeat-check` | Watches `process-queue` and `heartbeat-check` only. The daily and hourly jobs are not watched: they would always look overdue under a five minute rule. Their heartbeat rows are still written on every run, so a job that stopped happening is visible in `public.cron_heartbeats`. |
 
 `dispute-deadlines` is new: add it as its own entry. Its first run on an existing
 database sends one email per open dispute that has a deadline, which is the
 intended behaviour and not a flood: the claim is per dispute and per state.
+
+## notifications-prune
+
+Weekly, on Sunday at 03:30 Lagos time. It is the only job that deletes from
+`public.notifications`, and it only ever deletes rows that are past their keep:
+
+| Row | Kept for |
+| --- | --- |
+| Read (`read_at` is set) | 90 days |
+| Any row, read or not | 180 days |
+
+Both windows are clamped inside `public.prune_notifications`, so a bad argument
+cannot empty the table: the function refuses a read window under 30 days or an
+overall window under 90, and it always keeps anything newer than the shorter of
+the two.
+
+It answers `{"ok":true,"deleted":N}`. A quiet week answering `0` is the honest
+answer, not a failure.
+
+The cron-job.org entry:
+
+| Field | Value |
+| --- | --- |
+| Title | `affilova notifications-prune` |
+| URL | `https://<host>/api/cron/notifications-prune` |
+| Schedule | weekly, Sunday 03:30 (cron `30 3 * * 0`) |
+| Request method | `POST` |
+| Header | `Authorization: Bearer <CRON_SECRET>` |
+| Treat as failure | status `>= 400`, or the body does not contain `"ok":true` |
+
+Nothing else changes if it never runs: notifications simply accumulate. That is
+why it is not in the five-minute heartbeat watch.
